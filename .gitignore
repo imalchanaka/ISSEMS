@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+*.log
+coverage/
+# Local data and secrets
+mongo-data/
+Account.txt
+.env*
+*.bak

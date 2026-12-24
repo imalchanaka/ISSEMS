@@ -1,0 +1,103 @@
+import {useEffect,useState,type FormEvent,type ReactNode} from 'react';
+import {useTranslation} from 'react-i18next';
+import * as Dialog from '@radix-ui/react-dialog';
+import {X} from 'lucide-react';
+import {api,type Page,type RecordData,type Directory} from './service';
+import {BaseButton} from './components/ui/button';
+
+export const dateStatuses=['Present','Absent','Half Day','On Leave','Incomplete Attendance'];
+export const approval=['Pending Approval','Approved','Rejected'];
+export const taskStates=['Pending','In Progress','Pending Manager Review','Revision Required','Completed','Rejected','Cancelled'];
+export type Choice=string | [string,string];
+export type Field={name:string; label:string; type?:string; initial?:string|number|boolean; choices?:Choice[]; required?:boolean; wide?:boolean; multiple?:boolean};
+export const choices=(items:RecordData[], label='name'):Choice[]=>items.map(item=>[item._id,String(item[label]??item._id)]);
+export const field=(name:string,label:string,rest:Omit<Field,'name'|'label'>={}):Field=>({name,label,...rest});
+export function accountFields(directory:Directory, defaults:RecordData={} as RecordData):Field[]{
+  return [
+    field('employeeCode','Employee ID',{initial:defaults.employeeCode}),field('name','Full name',{initial:defaults.name}),
+    field('email','Email',{type:'email',initial:defaults.email}),field('contact','Contact number',{required:false,initial:defaults.contact}),
+    field('branch','Branch',{choices:choices(directory.branches),initial:defaults.branch?._id||defaults.branch}),
+    field('department','Department',{choices:choices(directory.departments),initial:defaults.department?._id||defaults.department}),
+    field('designation','Designation',{choices:[...new Set(directory.departments.flatMap(dept=>dept.designations||[]))] as string[],initial:defaults.designation}),
+    field('role','Requested role',{choices:[['employee','Employee'],['manager','Manager']],initial:defaults.role})
+  ];
+}
+export function Label({children}:{children:ReactNode}){
+  const {t}=useTranslation();return <>{typeof children==='string'?t(children):children}</>;
+}
+export function Badge({status}:{status?:string}){
+  if(!status)return <>—</>;
+  const tone=['Approved','Completed','On Time','Present','active','Resolved'].includes(status)?'good'
+    :['Rejected','Absent','Overdue','rejected','suspended','deleted'].includes(status)?'bad'
+    :['Pending Manager Review','Revision Required'].includes(status)?'violet'
+    :['Late','Pending Approval','Pending','pending','Incomplete Attendance'].includes(status)?'amber':'neutral';
+  return <span className={'badge '+tone}><Label>{status}</Label></span>;
+}
+export function Button({children,onClick,plain=false,disabled=false,submit=false}:{children:ReactNode;onClick?:()=>void;plain?:boolean;disabled?:boolean;submit?:boolean}){
+  return <BaseButton type={submit?'submit':'button'} onClick={onClick} disabled={disabled} variant={plain?'secondary':'default'}><Label>{children}</Label></BaseButton>;
+}
+export function Form({fields,action,submit='Save'}:{fields:Field[];action:(values:FormData)=>Promise<void>;submit?:string}){
+  const {t}=useTranslation();
+  const [busy,setBusy]=useState(false),[error,setError]=useState('');
+  async function send(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();setBusy(true);setError('');
+    try{await action(new FormData(event.currentTarget));}
+    catch(problem){
+      const error=problem as Error & {issues?:{path:string[];message:string}[]};
+      setError(error.issues?.length?error.issues.map(issue=>`${t(issue.path.join('.'))} · ${t(issue.message)}`).join(' / '):t(error.message));
+    } finally {setBusy(false);}
+  }
+  return <form className="form-grid" onSubmit={send}>{fields.map(input=>{
+    const opts={name:input.name,required:input.required??true};
+    const value=String(input.initial??'');
+    return <label className={input.wide?'wide':''} key={input.name}>{t(input.label)}
+      {input.choices?<select {...opts} multiple={input.multiple} defaultValue={input.multiple?[]:value}>
+        {!input.multiple&&<option value="">—</option>}
+        {input.choices.map(item=>Array.isArray(item)?<option key={item[0]} value={item[0]}>{t(item[1])}</option>:<option key={item} value={item}>{t(item)}</option>)}
+      </select>:input.type==='textarea'?<textarea {...opts} defaultValue={value} rows={3}/>
+        :<input {...opts} type={input.type||'text'} defaultValue={input.type==='file'?undefined:value}
+          multiple={input.multiple} accept={input.type==='file'?'image/png,image/jpeg,application/pdf':undefined}
+          min={input.type==='number'?0:undefined} autoComplete={input.type==='password'?'current-password':undefined}/>}
+    </label>;
+  })}{error&&<p className="error wide" role="alert">{error}</p>}<div className="wide"><Button submit disabled={busy}>{busy?'Loading':submit}</Button></div></form>;
+}
+export const values=(form:FormData)=>Object.fromEntries([...form].filter(([_,value])=>typeof value==='string')) as Record<string,string>;
+export function Modal({title,close,children}:{title:string;close:()=>void;children:ReactNode}){
+  return <Dialog.Root open onOpenChange={open=>{if(!open)close();}}><Dialog.Portal><Dialog.Overlay className="overlay"/>
+    <Dialog.Content className="dialog"><Dialog.Title><Label>{title}</Label></Dialog.Title><Dialog.Description className="sr-only"><Label>{title}</Label></Dialog.Description>
+      <Dialog.Close className="icon dialog-close" aria-label="Close"><X size={18}/></Dialog.Close>{children}
+    </Dialog.Content></Dialog.Portal></Dialog.Root>;
+}
+export function Panel({title,actions,children}:{title:string;actions?:ReactNode;children:ReactNode}){
+  return <section className="panel"><header><h2><Label>{title}</Label></h2>{actions}</header>{children}</section>;
+}
+export function Table({head,rows}:{head:string[];rows:ReactNode[][]}){
+  return <div className="table-scroll"><table><thead><tr>{head.map((name,i)=><th key={i}><Label>{name}</Label></th>)}</tr></thead>
+    <tbody>{rows.length?rows.map((row,i)=><tr key={i}>{row.map((cell,j)=><td key={j}>{cell}</td>)}</tr>):
+      <tr><td colSpan={head.length} className="empty"><Label>No records found</Label></td></tr>}</tbody></table></div>;
+}
+export function useRequest<T>(url:string, revision:number){
+  const [result,setResult]=useState<T|null>(null);
+  const [error,setError]=useState('');
+  const [loading,setLoading]=useState(true);
+  useEffect(()=>{
+    let current=true;
+    setLoading(true);setError('');
+    api<T>(url).then(data=>{if(current)setResult(data);}).catch((problem:Error)=>{if(current)setError(problem.message);})
+      .finally(()=>{if(current)setLoading(false);});
+    return ()=>{current=false;};
+  },[url,revision]);
+  return {result,error,loading};
+}
+export function Load({request,children}:{request:{error:string;loading:boolean};children:ReactNode}){
+  if(request.loading)return <div className="skeleton" role="status"><span className="sr-only"><Label>Loading</Label></span></div>;
+  if(request.error)return <p className="error" role="alert"><Label>{request.error}</Label></p>;
+  return <>{children}</>;
+}
+export function Pager({data,page,setPage}:{data:Page|null;page:number;setPage:(page:number)=>void}){
+  if(!data||data.total<=data.size)return null;
+  const max=Math.ceil(data.total/data.size);
+  return <div className="pager"><Button plain disabled={page<=1} onClick={()=>setPage(page-1)}>Previous</Button>
+    <span>{page} / {max}</span><Button plain disabled={page>=max} onClick={()=>setPage(page+1)}>Next</Button></div>;
+}
+export const linkFile=(url:string,file:RecordData)=><a key={file._id} href={'/api'+url+'/'+file._id}>{file.name}</a>;

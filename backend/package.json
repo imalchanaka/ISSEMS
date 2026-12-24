@@ -1,0 +1,16 @@
+{
+  "name": "backend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --env-file=.env src/index.js",
+    "admin": "node --env-file=.env src/admin.js",
+    "seed": "node --env-file=.env src/seed.js",
+    "test": "node --env-file=.env --test"
+  },
+  "dependencies": {
+    "bcrypt": "^6.0.0", "cookie-parser": "^1.4.7", "cors": "^2.8.5",
+    "express": "^5.1.0", "express-rate-limit": "^7.5.0", "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2", "mongoose": "^8.13.0", "nodemailer": "^7.0.0", "zod": "^3.24.2"
+  }
+}
