@@ -78,7 +78,7 @@ function Gate({signedIn,directory}:{signedIn:(user:User)=>void;directory:Directo
   return <main className="gate">
     <section className="gate-brand">
       <div className="logo-tile"><BrandLogo/></div>
-      <div className="brand-intro"><div className="product">Workforce<span>360</span></div>
+      <div className="brand-intro"><div className="product">Workforce<span>360444</span></div>
         <p>{t('Attendance and daily work across every branch.')}</p></div>
       <footer><strong>{company}</strong><span>{slogan}</span></footer>
     </section>
