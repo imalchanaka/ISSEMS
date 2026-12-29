@@ -26,7 +26,7 @@ export const User = make('User', 'users', {
   picture: upload, passwordHash: {type: String, required: true, select: false},
   role: {type: String, enum: ['employee','manager','admin'], required: true},
   status: {type: String, enum: ['pending','active','rejected','suspended','inactive','deleted'], default: 'pending'},
-  language: {type: String, enum: ['en','si'], default: 'en'}
+  language: {type: String, enum: ['en','si','ta'], default: 'en'}
 }, [[{branch: 1, role: 1}, {}]]);
 export const Attendance = make('Attendance', 'attendance', {
   employee: id('User'), branch: id('Branch'), day: String, inAt: Date, outAt: Date,

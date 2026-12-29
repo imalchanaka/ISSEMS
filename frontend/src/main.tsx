@@ -39,14 +39,19 @@ function BrandLogo(){
 }
 function Language({user,onChange}:{user?:User;onChange?:(user:User)=>void}){
   const {i18n,t}=useTranslation();
-  async function select(){
-    const language=i18n.language==='si'?'en':'si';
+  async function select(language:User['language']){
     await i18n.changeLanguage(language);
     if(user)onChange?.(await api<User>('/account/me','PATCH',{language}));
   }
-  return <button className="icon language" type="button" aria-label={t('Language')} onClick={()=>void select().catch(console.error)}>
-    <Globe2 size={16}/> EN <span aria-hidden="true">/</span> සිංහල
-  </button>;
+  return <label className="icon language">
+    <Globe2 size={16} aria-hidden="true"/>
+    <select aria-label={t('Language')} value={i18n.language}
+      onChange={event=>void select(event.target.value as User['language']).catch(console.error)}>
+      <option lang="en" value="en">English</option>
+      <option lang="si" value="si">සිංහල</option>
+      <option lang="ta" value="ta">தமிழ்</option>
+    </select>
+  </label>;
 }
 function Gate({signedIn,directory}:{signedIn:(user:User)=>void;directory:Directory}){
   const {t}=useTranslation();
@@ -98,7 +103,7 @@ function Gate({signedIn,directory}:{signedIn:(user:User)=>void;directory:Directo
 function Clock(){
   const {i18n}=useTranslation(),[now,setNow]=useState(new Date());
   useEffect(()=>{const id=setInterval(()=>setNow(new Date()),1000);return()=>clearInterval(id);},[]);
-  return <time dateTime={now.toISOString()}>{new Intl.DateTimeFormat(i18n.language==='si'?'si-LK':'en-LK',{
+  return <time dateTime={now.toISOString()}>{new Intl.DateTimeFormat(i18n.language+'-LK',{
     timeZone:'Asia/Colombo',dateStyle:'medium',timeStyle:'medium'
   }).format(now)}</time>;
 }

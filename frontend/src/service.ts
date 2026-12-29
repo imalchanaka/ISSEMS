@@ -3,7 +3,7 @@ export type RecordData = {
   // Individual screens use different MongoDB projections.
   [key:string]:any;
 };
-export type User = RecordData & {name:string; role:'employee'|'manager'|'admin'; language:'en'|'si'; email:string};
+export type User = RecordData & {name:string; role:'employee'|'manager'|'admin'; language:'en'|'si'|'ta'; email:string};
 export type Page = {items:RecordData[];total:number;page:number;size:number};
 export type Directory = {branches:RecordData[]; departments:RecordData[]};
 export const company='Infosys Systems Solutions Private Limited';
@@ -23,7 +23,7 @@ export const query=(values:Record<string,string|number|undefined>)=>new URLSearc
   Object.entries(values).filter(([,value])=>value!==''&&value!==undefined).map(([key,value])=>[key,String(value)])
 ).toString();
 export const businessDay=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-export const dateTime=(value?:string,language='en')=>value?new Intl.DateTimeFormat(language==='si'?'si-LK':'en-LK',{
+export const dateTime=(value?:string,language='en')=>value?new Intl.DateTimeFormat(language+'-LK',{
   timeZone:'Asia/Colombo',dateStyle:'medium',timeStyle:'short'
 }).format(new Date(value)):'—';
 export const nameOf=(item?:RecordData)=>item?.name||'—';

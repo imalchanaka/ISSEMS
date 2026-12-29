@@ -1,0 +1,32 @@
+EMS / Workforce360 – සමාගමට භාරදීමේ සැලැස්ම
+2026 දෙසැම්බර් 26 | වැඩ කරන ලේඛනය
+මෙය භාරදීමේ සැලැස්මකි. දැනට ඇති ගිණුම්, අවසර හෝ දත්ත වෙනස් කර නැත. ක්‍රියාත්මක කිරීමට පෙර සමාගමේ IT කණ්ඩායම සමඟ තීරණය කරන්න.
+
+1. දැන්: Vercel ිි ems-vercel frontend සහ API; MongoDB Atlas හි Workforce360 / Cluster0 / workforce360 දත්ත ගබඩාව.
+වෙබ් ලිපිනය https://ems-vercel-puce.vercel.app. අවසන් පරීක්ෂාවේ health සහ admin sign-in සාර්ථක විය; local දත්ත මාරු කර නැත. භාරදීමට පෙර නැවත පරීක්ෂා කරන්න.
+GitHub ISSEMS repository Vercel සමඟ සම්බන්ධයි. නිර්මාණයේදී එය public විය; සමාගම් ප්‍රතිපත්තියට අනුව visibility සහ code history පරීක්ෂා කරන්න.
+
+2. සූදානම: සමාගමේ GitHub organization, Vercel team සහ MongoDB Atlas organization/project නම් කරන්න. වගකිවයුතු IT භාරකරුවන්, billing, MFA, domain/DNS, integrations, environment variable නම් සහ backup වගකීම් ලැයිස්තුගත කරන්න. මුරපද හෝ keys මෙම ලේඛනයේ නොදමන්න.
+
+3. කේතය: ඉදිරි තිරය React/Vite; API එක Express සහ Vercel serverless function භාවිත කරයි. GitHub repository එක සමාගමේ organization එකට transfer කරන්න, නැත්නම් history සමඟ නව repo එකක්  සකසන්න. අවසර, branch rules සහ Vercel Git සම්බන්ධතාව පරීක්ෂා කරන්න.
+
+4. Hosting: Vercel Project Settings හි Transfer Project මඟින් සමාගම් team එකට මාරු කිරීමේ සුදුසුකම් පරීක්ෂා කරන්න. එය නොහැකි නම් සමාගම් team එකේ repo එකෙන් නව project එකක් සකසන්න. Domain, DNS, Git integration,  build සහ billing පරීක්ෂා කරන්න.
+Production variables: MONGODB_URI, JWT_SECRET, WEB_ORIGIN, COOKIE_SECURE. සමාගම් IT අගයන් රහසිගතව සකසා redeploy කරන්න. WEB_ORIGIN නව URL එකට ගැලපිය යුතුය; COOKIE_SECURE=true.
+
+5. දත්ත ගබඩාව: Atlas හි Workforce360 project එක සමාගම් organization එකට Move Project කළ හැකිදැයි සහ billing, roles, සීමා පරීක්ෂා කරන්න. නොහැකි නම් සමාගම් cluster එකක් සාදා අනුමත backup එකක් restore කරන්න.
+දත්ත පිටපත් කිරීමට පෙර අනුමැතිය ගන්න. Cutover හි ලිවීම් නවතා අවසන් backup ගන්න; restore, record counts සහ indexes පරීක්ෂා කරන්න. පැරණි DB එක rollback සඳහා තබාගන්න.
+නව DB සඳහා සීමිත readWrite app user එකක් සහ URI සකසා MONGODB_URI හි රහසිගතව යොදන්න. නව DB එකට ලිවීම් පටන්ගත් පසු rollback කළහොත් ඒවා නැවත සමපාත කිරීමට සැලැස්මක් අවශ්‍යය.
+
+6. ආරක්ෂාව: Atlas IP list දැනට 0.0.0.0/0 ය; සියලු IPv4 වෙතින් reach කළ හැකි නමුත් DB authentication අවශ්‍යය.
+Vercel dynamic egress සලකා සුදුසු network controls පරීක්ෂා කරන්න. MFA සහ අවම අවසර භාවිත කරන්න.
+F:\EMS\Account.txt හි රහස් සාමාන්‍ය පෙළෙන් ඇත. සමාගම් vault භාවිත කර DB, admin සහ JWT රහස් rotate කරන්න; JWT වෙනස් කළ විට sessions අවසන් විය හැක.
+
+7. Cutover පරීක්ෂාව: නව site හි /api/health (status ok), admin sign-in, roles, test data සමඟ ප්‍රධාන ක්‍රියා, DNS සහ logs පරීක්ෂා කරන්න. දෝෂයකදී rollback සැලැස්ම භාවිත කරන්න.
+සමාගම් IT සහ ව්‍යාපාරික භාරකරුවන් ප්‍රතිඵල පිළිගත් පසු පමණක් පැරණි පුද්ගලික access ඉවත් කිරීම සැලසුම් කරන්න.
+
+8. මෙහෙයුම්: backup කාලසටහන, restore test, alerts, billing සහ incident response සඳහා සමාගම් භාරකරුවන් නම් කරන්න. Plan limits සහ පිරිවැය නිතිපතා පරීක්ෂා කරන්න.
+කේතය: frontend/, backend/src/index.js, api/index.mjs සහ vercel.json. Local setup සඳහා README.md බලන්න.
+Vercel සඳහා සකස් කළ පිටපතේ adapter සහ config ඇත. Preview සඳහා production DB සහ secrets වෙනුවට වෙනම පරිසරයක් භාවිත කරන්න.
+URI මුරපදයේ reserved අක්ෂර URL-encode කරන්න. JWT_SECRET අවම අක්ෂර 32ක ස්වාධීන රහසක් විය යුතුය.
+
+මූලාශ්‍ර: https://vercel.com/docs | https://docs.github.com | https://www.mongodb.com/docs/atlas/

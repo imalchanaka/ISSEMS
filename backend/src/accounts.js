@@ -75,7 +75,7 @@ accounts.post('/reset-password',limited,async (req,res) => {
 accounts.get('/me',H.auth,(req,res)=>res.json(safeUser(req.user)));
 accounts.get('/me/picture',H.auth,(req,res)=>H.sendFile(res,req.user.picture,true));
 accounts.patch('/me',H.auth,async (req,res) => {
-  const {pictures,...data}=H.read(req,z.object({contact:H.optional(36).optional(),language:z.enum(['en','si']).optional(),pictures:H.fileInput.optional()}));
+  const {pictures,...data}=H.read(req,z.object({contact:H.optional(36).optional(),language:z.enum(['en','si','ta']).optional(),pictures:H.fileInput.optional()}));
   const [picture]=H.files(pictures||[],true);
   const user=await User.findByIdAndUpdate(req.user._id,{$set:{...data,...(picture?{picture}:{})}},{new:true});
   res.json(safeUser(user));

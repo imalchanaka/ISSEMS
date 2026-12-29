@@ -1,3 +1,4 @@
+import tamil from './ta';
 import i18n from 'i18next';
 import {initReactI18next} from 'react-i18next';
 
@@ -82,7 +83,9 @@ const words:Record<string,string>={
   'Attendance by branch':'ශාඛා අනුව පැමිණීම','Monthly task completions':'මාසික කාර්ය නිම කිරීම්','Task rating by employee':'සේවකයා අනුව කාර්ය ශ්‍රේණි'
 };
 const saved=localStorage.getItem('workforce360-language');
-void i18n.use(initReactI18next).init({lng:saved==='si'?'si':'en',fallbackLng:'en',keySeparator:false,
-  interpolation:{escapeValue:false},resources:{en:{translation:{}},si:{translation:words}}});
+const lng=saved==='si'||saved==='ta'?saved:'en';
+document.documentElement.lang=lng;
+void i18n.use(initReactI18next).init({lng,fallbackLng:'en',keySeparator:false,
+  interpolation:{escapeValue:false},resources:{en:{translation:{}},si:{translation:words},ta:{translation:tamil}}});
 i18n.on('languageChanged',language=>{document.documentElement.lang=language;localStorage.setItem('workforce360-language',language);});
 export default i18n;
