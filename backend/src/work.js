@@ -1,6 +1,6 @@
 import {Router} from 'express';
 import {z} from 'zod';
-import {Assignment, Branch, Evaluation, Official, Personal, Rating, Submission, User} from './models.js';
+import {Assignment, Attendance, Branch, Evaluation, Official, Personal, Rating, Submission, User} from './models.js';
 import * as H from './http.js';
 
 export const work=Router();
@@ -20,6 +20,10 @@ const taskModel=type=>type==='official'?Assignment:Personal;
 const taskType=req=>z.enum(['official','personal']).parse(req.params.type);
 const employeeFilter=req=>({...H.scope(req.user),...(req.user.role!=='employee'&&req.query.employee?{employee:H.objectId.parse(req.query.employee)}:{})});
 const managerEmployee=async(req,id)=>H.must(await User.findOne({_id:id,role:'employee',branch:req.user.branch,status:'active'}));
+export async function requireTaskCheckIn(employeeId,now=new Date()) {
+  if(!await Attendance.exists({employee:employeeId,day:H.businessDay(now),inAt:{$ne:null,$lte:now}}))
+    H.fail(409,'Check in at Attendance before working on tasks');
+}
 
 work.get('/official',admin,async (req,res)=>res.json(await H.list(req,Official,{},q=>q.populate('branch','name code').populate('author','name'))));
 work.post('/official',admin,async (req,res)=>{
@@ -81,12 +85,21 @@ work.delete('/personal/:id',employee,async (req,res)=>{
 });
 work.patch('/:type/:id/progress',employee,async (req,res)=>{
   const type=taskType(req);
-  const {state}=H.read(req,z.object({state:z.enum(type==='official'?['In Progress']:editable)}));
-  H.must(await taskModel(type).findOneAndUpdate({_id:H.ref(req),employee:req.user._id,state:{$in:editable}},{$set:{state}}));
+  const {state,reason}=H.read(req,z.object({state:z.enum(type==='official'?['Pending','In Progress']:editable),reason:H.required(1200).optional()}));
+  const model=taskModel(type), filter={_id:H.ref(req),employee:req.user._id};
+  if(state==='Pending') {
+    if(!reason) H.fail(400,'A hold reason is required');
+    H.must(await model.findOneAndUpdate({...filter,state:'In Progress'},{$set:{state},$push:{holdHistory:{reason,at:new Date()}}},{runValidators:true}),'Only in-progress tasks can be returned to pending');
+  } else {
+    if(reason) H.fail(400,'A hold reason is only valid when returning to pending');
+    await requireTaskCheckIn(req.user._id);
+    H.must(await model.findOneAndUpdate({...filter,state:state==='In Progress'?'Pending':{$in:editable}},{$set:{state}}));
+  }
   res.sendStatus(204);
 });
 work.post('/:type/:id/submit',employee,async (req,res)=>{
   const type=taskType(req), body=H.read(req,completeDetails);
+  await requireTaskCheckIn(req.user._id);
   const record=await H.transaction(async ()=>{
     const task=H.must(await taskModel(type).findOne({_id:H.ref(req),employee:req.user._id,state:{$in:submittable}}));
     const definition=type==='official'?H.must(await Official.findOne({_id:task.task,cancelled:false})):task;

@@ -4,15 +4,54 @@ import {randomUUID} from 'node:crypto';
 import test from 'node:test';
 import mongoose from 'mongoose';
 import {createApp} from '../src/index.js';
-import {Attendance,Branch,Rating,User,connect} from '../src/models.js';
+import {Assignment,Attendance,Branch,Personal,Rating,User,connect} from '../src/models.js';
 import {businessDay,hashPassword} from '../src/http.js';
 import {calculate} from '../src/attendance.js';
+import {requireTaskCheckIn,work} from '../src/work.js';
 
 test('attendance calculation keeps working minutes and punctuality separate',()=>{
   const schedule={opening:'08:30',closing:'17:00',grace:10};
   assert.deepEqual(calculate(schedule,'2026-12-21',new Date('2026-12-21T08:40:30+05:30'),new Date('2026-12-21T17:00:00+05:30')),
     {minutes:499,punctuality:'Late',classification:'Present'});
   assert.equal(calculate(schedule,'2026-12-21',new Date('2026-12-21T08:35:00+05:30')).classification,'Incomplete Attendance');
+});
+
+test('task progress and submission require the employee check-in on the Colombo business day',async t=>{
+  const employee='507f1f77bcf86cd799439011', id='507f1f77bcf86cd799439012';
+  const now=new Date('2026-12-29T19:00:00Z');
+  let checkedIn=false;
+  const lookup=t.mock.method(Attendance,'exists',async filter=>{
+    assert.equal(filter.employee,employee);
+    assert.equal(filter.day,businessDay(filter.inAt.$lte));
+    assert.equal(filter.inAt.$ne,null);
+    return checkedIn?{_id:id}:null;
+  });
+  await assert.rejects(requireTaskCheckIn(employee,now),{status:409});
+  assert.equal(lookup.mock.calls[0].arguments[0].day,'2026-12-30');
+  const handler=path=>work.stack.find(layer=>layer.route?.path===path).route.stack.at(-1).handle;
+  let changes=0;
+  for(const model of [Assignment,Personal])t.mock.method(model,'findOneAndUpdate',async()=>{changes++;return {_id:id};});
+  const req=(type,state)=>({user:{_id:employee,role:'employee'},params:{type,id},body:{state}});
+  const res={sendStatus:status=>assert.equal(status,204)};
+  await assert.rejects(handler('/:type/:id/progress')(req('official','In Progress'),res),{status:409});
+  await assert.rejects(handler('/:type/:id/progress')(req('personal','Ready to Submit'),res),{status:409});
+  await assert.rejects(handler('/:type/:id/submit')({...req('official'),body:{notes:'Done'}},res),{status:409});
+  assert.equal(changes,0);
+  checkedIn=true;
+  await handler('/:type/:id/progress')(req('official','In Progress'),res);
+  await handler('/:type/:id/progress')(req('personal','Ready to Submit'),res);
+  assert.equal(changes,2);
+  checkedIn=false;
+  await assert.rejects(handler('/:type/:id/progress')(req('official','Pending'),res),{status:400});
+  const holdReq={...req('official','Pending'),body:{state:'Pending',reason:'Started by mistake'}};
+  await handler('/:type/:id/progress')(holdReq,res);
+  const [filter,update]=Assignment.findOneAndUpdate.mock.calls.at(-1).arguments;
+  assert.equal(filter.employee,employee);
+  assert.equal(filter.state,'In Progress');
+  assert.equal(update.$set.state,'Pending');
+  assert.equal(update.$push.holdHistory.reason,'Started by mistake');
+  assert.equal(changes,3);
+  await assert.rejects(handler('/:type/:id/progress')(req('official','In Progress'),res),{status:409});
 });
 
 test('MongoDB role boundaries and attendance, work, evaluation and report workflows',{skip:!process.env.TEST_MONGODB_URI,timeout:90000},async()=>{
@@ -60,9 +99,26 @@ test('MongoDB role boundaries and attendance, work, evaluation and report workfl
     const employeeCookie=(await expect(login(emp.email),200)).cookie;
     const managerCookie=(await expect(login(mgr.email),200)).cookie;
     const outsideCookie=(await expect(login(outside.email),200)).cookie;
+    const taskDay=businessDay();
+    await expect(request('/work/official','POST',{title:'Prepare report',description:'Attendance summary',priority:'High',
+      start:taskDay,due:taskDay,branch:a._id,employees:[emp._id]},adminCookie),201);
+    const earlyAssignment=(await expect(request('/work/assignments','GET',undefined,employeeCookie),200)).data.items[0];
+    const earlyPersonal=(await expect(request('/work/personal','POST',{title:'Plan work',description:'Daily plan',day:taskDay,priority:'Low'},employeeCookie),201)).data;
+    await expect(request(`/work/official/${earlyAssignment._id}/progress`,'PATCH',{state:'In Progress'},employeeCookie),409);
+    await expect(request(`/work/official/${earlyAssignment._id}/submit`,'POST',{notes:'Premature'},employeeCookie),409);
+    await expect(request(`/work/personal/${earlyPersonal._id}/progress`,'PATCH',{state:'Ready to Submit'},employeeCookie),409);
     await expect(request('/attendance/check-out','POST',{},employeeCookie),404);
     await expect(request('/attendance/check-in','POST',{inAt:'01:00'},employeeCookie),400);
     const {data:attendance}=await expect(request('/attendance/check-in','POST',{},employeeCookie),201);
+    await expect(request(`/work/official/${earlyAssignment._id}/progress`,'PATCH',{state:'In Progress'},employeeCookie),204);
+    await expect(request(`/work/personal/${earlyPersonal._id}/progress`,'PATCH',{state:'Ready to Submit'},employeeCookie),204);
+    await expect(request(`/work/official/${earlyAssignment._id}/progress`,'PATCH',{state:'Pending'},employeeCookie),400);
+    await expect(request(`/work/official/${earlyAssignment._id}/progress`,'PATCH',{state:'Pending',reason:'Started by mistake'},employeeCookie),204);
+    let held=await Assignment.findById(earlyAssignment._id);
+    assert.equal(held.state,'Pending');
+    assert.equal(held.holdHistory[0].reason,'Started by mistake');
+    await expect(request(`/work/official/${earlyAssignment._id}/progress`,'PATCH',{state:'Pending',reason:'Duplicate hold'},employeeCookie),404);
+    await expect(request(`/work/official/${earlyAssignment._id}/progress`,'PATCH',{state:'In Progress'},employeeCookie),204);
     const central=await expect(request('/attendance','GET',undefined,adminCookie),200);
     assert.equal(central.data.items[0].review,'Pending Approval');
     assert.equal((await expect(request('/attendance','GET',undefined,outsideCookie),200)).data.total,0);
@@ -78,8 +134,7 @@ test('MongoDB role boundaries and attendance, work, evaluation and report workfl
     await expect(request(`/attendance/${absence._id}/reason`,'PUT',{category:'Other',explanation:'Optional note'},employeeCookie),204);
     assert.equal(await Attendance.countDocuments(),2);
     const today=businessDay();
-    const task=(await expect(request('/work/official','POST',{title:'Prepare report',description:'Attendance summary',priority:'High',
-      start:today,due:today,branch:a._id,employees:[emp._id]},adminCookie),201)).data;
+    const task=earlyAssignment.task;
     await expect(request(`/work/official/${task._id}`,'PATCH',{title:'Unauthorized edit'},employeeCookie),403);
     const assignment=(await expect(request('/work/assignments','GET',undefined,employeeCookie),200)).data.items[0];
     let submission=(await expect(request(`/work/official/${assignment._id}/submit`,'POST',{notes:'First draft'},employeeCookie),201)).data;

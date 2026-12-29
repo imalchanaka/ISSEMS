@@ -5,6 +5,7 @@ const id = (ref, required = true) => ({type: Schema.Types.ObjectId, ref, require
 const text = {type: String, default: ''};
 const date = {type: Date, default: Date.now};
 const stars = {type: Number, min: 1, max: 5, validate: Number.isInteger, required: true};
+const taskHold = new Schema({reason:{type:String,required:true},at:{type:Date,required:true}},{_id:false});
 const upload = new Schema({name: String, mime: String, bytes: Buffer}, {_id: true});
 const make = (name, collection, fields, indexes = []) => {
   const schema = new Schema(fields, {timestamps: true, collection, strict: 'throw'});
@@ -42,12 +43,12 @@ export const Official = make('Official', 'assignedTasks', {
   priority: String, author: id('User'), branch: id('Branch'), cancelled: {type: Boolean, default: false}
 }, [[{due: 1}, {}]]);
 export const Assignment = make('Assignment', 'taskAssignments', {
-  task: id('Official'), employee: id('User'), branch: id('Branch'), state: {type: String, default: 'Pending'}
+  task: id('Official'), employee: id('User'), branch: id('Branch'), state: {type: String, default: 'Pending'}, holdHistory:[taskHold]
 }, [[{task: 1, employee: 1}, {unique: true}], [{branch: 1, state: 1}, {}]]);
 export const Personal = make('Personal', 'personalTasks', {
   employee: id('User'), branch: id('Branch'), title: String, description: String,
   day: String, start: text, end: text, priority: String, notes: text,
-  state: {type: String, default: 'Pending'}
+  state: {type: String, default: 'Pending'}, holdHistory:[taskHold]
 }, [[{branch: 1, day: -1}, {}]]);
 export const Submission = make('Submission', 'taskSubmissions', {
   task: Schema.Types.ObjectId, type: {type: String, enum: ['official','personal']},

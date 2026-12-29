@@ -98,7 +98,13 @@ export function TasksScreen({user,directory,revision,saved,error}:ScreenProps){
   const [tab,setTab]=useState<'official'|'personal'>('official'),[view,setView]=useState('List'),[page,setPage]=useState(1);
   const [editor,setEditor]=useState<Editor|null>(null),[detail,setDetail]=useState<RecordData|null>(null);
   const lists=useRequest<Page>(`/work/${tab==='personal'?'personal':'assignments'}?page=${page}`,revision);
-  const users=useRequest<Page>(admin?'/directory/users?role=employee&status=active&size=200':'/work/personal?size=1',revision);
+  const users=useRequest<Page>(admin?'/directory/users?role=employee&status=active&size=200':mine?'/attendance?'+query({date:businessDay()}):'/work/personal?size=1',revision,user._id);
+  const canWork=mine&&!users.error&&!!users.result?.items.some(row=>row.day===businessDay()&&row.inAt);
+  const checkInMessage='Check in at Attendance before working on tasks';
+  const withCheckIn=(run:()=>void)=>{
+    if(!users.loading&&!users.error&&!canWork){error(checkInMessage);return;}
+    run();
+  };
   const rows=lists.result?.items||[];
   const linked=tab==='official';
   const definition=(row:RecordData)=>linked?row.task||{}:row;
@@ -126,14 +132,20 @@ export function TasksScreen({user,directory,revision,saved,error}:ScreenProps){
       field('comments','Comments',{type:'textarea',wide:true,required:false}),attachments],
       run:async form=>api(`/work/${tab}/${row._id}/submit`,'POST',{...values(form),attachments:await uploadFiles(form.getAll('attachments'))})});
   }
+  function hold(row:RecordData){
+    setDetail(null);
+    setEditor({title:'Hold / Return to Pending',fields:[field('reason','Hold reason',{type:'textarea',wide:true,required:true})],label:'Confirm',
+      run:form=>api(`/work/${tab}/${row._id}/progress`,'PATCH',{state:'Pending',reason:values(form).reason})});
+  }
   function confirm(title:string,run:()=>Promise<unknown>){setDetail(null);setEditor({title,fields:[],label:'Confirm',run});}
   function actions(row:RecordData){
     const task=definition(row),editable=['Pending','In Progress','Ready to Submit'].includes(row.state);
     return <div className="row"><Button plain onClick={()=>setDetail(row)}>Details</Button>
-      {mine&&editable&&linked&&row.state==='Pending'&&<Button plain onClick={()=>roleAction(saved,error,()=>api(`/work/official/${row._id}/progress`,'PATCH',{state:'In Progress'}))}>Start work</Button>}
-      {mine&&(editable||row.state==='Revision Required')&&<Button onClick={()=>submit(row)}>Submit completed work</Button>}
+      {mine&&editable&&row.state==='Pending'&&<Button plain onClick={()=>withCheckIn(()=>roleAction(saved,error,()=>api(`/work/${tab}/${row._id}/progress`,'PATCH',{state:'In Progress'})))}>Start work</Button>}
+      {mine&&row.state==='In Progress'&&<Button plain onClick={()=>hold(row)}>Hold / Return to Pending</Button>}
+      {mine&&(editable||row.state==='Revision Required')&&<Button onClick={()=>withCheckIn(()=>submit(row))}>Submit completed work</Button>}
       {mine&&editable&&!linked&&<><Button plain onClick={()=>editPersonal(row)}>Edit</Button>
-        <Button plain onClick={()=>roleAction(saved,error,()=>api(`/work/personal/${row._id}/progress`,'PATCH',{state:'Ready to Submit'}))}>Mark ready</Button>
+        <Button plain onClick={()=>withCheckIn(()=>roleAction(saved,error,()=>api(`/work/personal/${row._id}/progress`,'PATCH',{state:'Ready to Submit'})))}>Mark ready</Button>
         <Button plain onClick={()=>confirm('Delete',()=>api(`/work/personal/${row._id}`,'DELETE'))}>Delete</Button></>}
       {admin&&linked&&!task.cancelled&&<><Button plain onClick={()=>editOfficial(row)}>Edit</Button>
         <Button plain onClick={()=>confirm('Cancel task',()=>api(`/work/official/${task._id}/cancel`,'POST'))}>Cancel task</Button></>}
@@ -149,6 +161,7 @@ export function TasksScreen({user,directory,revision,saved,error}:ScreenProps){
     <div className="switches"><div className="row">{(['official','personal'] as const).map(key=><Button key={key} plain={tab!==key}
       onClick={()=>{setTab(key);setPage(1);}}>{key==='official'?'Official tasks':'Personal tasks'}</Button>)}</div>
       <div className="row">{['List','Calendar','Board'].map(name=><Button plain={view!==name} key={name} onClick={()=>setView(name)}>{name}</Button>)}</div></div>
+    {mine&&!canWork&&<p className="error" role="status">{t(users.loading?'Loading':users.error||checkInMessage)}</p>}
     <Load request={lists}>
       {view==='List'?<Table head={['Task','Employee','Branch','Due date','Priority','Status','Action']} rows={rows.map(row=>[
         <strong>{definition(row).title}</strong>,nameOf(row.employee),nameOf(row.branch),definition(row).due||row.day,<Label>{definition(row).priority}</Label>,
@@ -165,6 +178,7 @@ export function TasksScreen({user,directory,revision,saved,error}:ScreenProps){
       <p>{definition(detail).description}</p><p>{definition(detail).instructions||definition(detail).notes}</p>
       <p>{t('Start date')} · {definition(detail).start||definition(detail).day} · {t('Due date')} · {definition(detail).due||definition(detail).day}</p>
       {linked&&<p>{t('Assigned by')} · {nameOf(definition(detail).author)} · {dateTime(definition(detail).createdAt)}</p>}
+      {!!detail.holdHistory?.length&&<section><h4>{t('Hold history')}</h4>{[...detail.holdHistory].reverse().map((entry:RecordData,index:number)=><p key={index}><strong>{dateTime(entry.at)}</strong> {entry.reason}</p>)}</section>}
       {actions(detail)}
     </div></Modal>}
   </Panel>;

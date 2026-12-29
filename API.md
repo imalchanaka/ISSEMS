@@ -25,6 +25,8 @@ The local UI proxies `/api` requests through Vite. Write requests accept JSON. A
 
 `:type` is `official` or `personal`. For official submissions, the route ID is the individual assignment ID. Dates are `YYYY-MM-DD`. Optional attachments are arrays of objects with `name`, `mime` and `base64`. Attachments are limited to two 2 MB files per submission.
 
+Task progress to In Progress or Ready to Submit, and task submission, require an attendance check-in on the current Asia/Colombo business day; otherwise the API returns 409. To hold an In Progress task, PATCH /work/:type/:id/progress with {"state":"Pending","reason":"..."} (nonblank, up to 1200 characters). Holds record a reason and timestamp in holdHistory; the employee may restart after checking in. Creating or viewing tasks does not require check-in.
+
 ## Manual pilot
 
 1. Register one employee and one manager. Check that their dashboards remain unavailable until the administrator approves the accounts.

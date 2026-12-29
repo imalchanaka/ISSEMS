@@ -29,6 +29,8 @@ const words:Record<string,string>={
   'Previous':'පෙර','Next':'ඊළඟ','All':'සියල්ල','Saved':'සුරකින ලදී','Refresh':'යාවත්කාලීන කරන්න',
   'Official tasks':'නිල කාර්ය','Personal tasks':'පෞද්ගලික කාර්ය','Create official task':'නිල කාර්යයක් සාදන්න',
   'Add personal task':'පෞද්ගලික කාර්යයක් එක් කරන්න','Submit completed work':'නිම කළ වැඩ ඉදිරිපත් කරන්න',
+  'Check in at Attendance before working on tasks':'කාර්යයන් ආරම්භ කිරීමට පෙර පැමිණීමේ අංශයෙන් Check In කරන්න.',
+  'Hold / Return to Pending':'තාවකාලිකව නවතා නැවත Pending කරන්න','Hold reason':'නැවැත්වීමට හේතුව','Hold history':'නැවැත්වූ ඉතිහාසය','A hold reason is required':'නැවැත්වීමට හේතුවක් අවශ්‍යයි','Only in-progress tasks can be returned to pending':'ක්‍රියාත්මක කාර්යයන් පමණක් නැවත Pending කළ හැකිය',
   'Start work':'වැඩ ආරම්භ කරන්න','Mark ready':'සූදානම් ලෙස සලකුණු කරන්න','Cancel task':'කාර්යය අවලංගු කරන්න',
   'List':'ලැයිස්තුව','Calendar':'දින දර්ශනය','Board':'කාර්ය පුවරුව','Task':'කාර්යය','Submission':'ඉදිරිපත් කිරීම',
   'Submission history':'ඉදිරිපත් කිරීම් ඉතිහාසය','Version':'අනුවාදය','Rating':'ශ්‍රේණිගත කිරීම',

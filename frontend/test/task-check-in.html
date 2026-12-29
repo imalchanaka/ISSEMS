@@ -1,0 +1,50 @@
+<!doctype html>
+<!-- Local Vite regression test. All API requests use synthetic responses. -->
+<pre id="outcome">RUNNING</pre><div id="root"></div>
+<script type="module">
+const outcome=document.querySelector('#outcome');
+const wait=()=>new Promise(resolve=>setTimeout(resolve,50));
+const check=(ok,message)=>{if(!ok)throw Error(message)};
+const {businessDay}=await import('../src/service.ts');
+const day=businessDay();
+const employee={_id:'e',role:'employee',name:'Test Employee',language:'en',branch:'b'};
+const official={_id:'o',state:'Pending',task:{title:'Official test',due:day,priority:'High'}};
+const personal={_id:'p',state:'Pending',title:'Personal test',day,priority:'Low'};
+let checked=false,progress=0;
+const page=items=>Response.json({items,total:items.length,page:1,size:10});
+window.fetch=async (path,options={})=>{
+  if(path==='/api/account/me')return Response.json(employee);
+  if(path==='/api/account/directory')return Response.json({branches:[]});
+  if(path==='/api/insights/overview')return Response.json({metrics:{},monthlyTrend:[],tasks:[],personal:[],upcoming:[],recentRatings:[]});
+  if(path==='/api/attendance/check-in'){checked=true;return Response.json({_id:'a'},{status:201});}
+  if(path.startsWith('/api/attendance?'))return page(checked?[{_id:'a',day,inAt:new Date().toISOString()}]:[]);
+  if(path.includes('/progress')){progress++;if(!checked)return Response.json({message:'Check in at Attendance before working on tasks'},{status:409});const row=path.includes('/official/')?official:personal;const {state,reason}=JSON.parse(options.body);row.state=state;if(reason)(row.holdHistory??=[]).push({reason,at:new Date().toISOString()});return new Response(null,{status:204});}
+  if(path.startsWith('/api/work/assignments'))return page([official]);
+  if(path.startsWith('/api/work/personal'))return page([personal]);
+  return page([]);
+};
+const btn=label=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===label);
+async function click(label){for(let i=0;i<100&&!btn(label);i++)await wait();check(btn(label),'missing '+label);btn(label).click();await wait();await wait();}
+const toast=()=>document.querySelector('.toast')?.textContent;
+const msg='Check in at Attendance before working on tasks';
+try{
+  await import('../src/main.tsx');
+  await click('Tasks');await click('Start work');check(toast()===msg&&progress===0,'unchecked start toast');
+  await click('Submit completed work');check(toast()===msg&&!document.querySelector('[role=dialog]'),'unchecked submit');
+  await click('Personal tasks');await click('Mark ready');check(toast()===msg&&progress===0,'unchecked personal ready');
+  await click('Attendance');await click('Check In');
+  await click('Tasks');await click('Start work');check(progress===1&&official.state==='In Progress','checked official progress');
+  await click('Hold / Return to Pending');
+  const form=document.querySelector('[role=dialog] form');
+  check(form.reason.required,'required hold reason');form.reason.value='Started by mistake';
+  await click('Confirm');
+  check(progress===2&&official.state==='Pending'&&official.holdHistory[0].reason==='Started by mistake','hold and reason');
+  await click('Details');check(document.querySelector('[role=dialog]').textContent.includes('Started by mistake'),'visible hold reason');
+  document.querySelector('[aria-label="Close"]').click();await wait();
+  await click('Start work');check(progress===3&&official.state==='In Progress','restart held task');
+  await click('Personal tasks');await click('Mark ready');check(progress===4&&personal.state==='Ready to Submit','checked personal ready');
+  await click('Submit completed work');check(document.querySelector('[role=dialog]'),'checked submit permitted');
+  const {default:i18n}=await import('../src/i18n.ts');for(const lang of ['si','ta']){await i18n.changeLanguage(lang);check(i18n.t(msg)!==msg,'translation '+lang);}
+  outcome.textContent='PASS check-in gate, toast, task progress, hold/restart, submission and translations';
+}catch(error){outcome.textContent='FAIL '+error.message}
+</script>
