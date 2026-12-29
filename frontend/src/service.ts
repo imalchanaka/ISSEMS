@@ -5,7 +5,7 @@ export type RecordData = {
 };
 export type User = RecordData & {name:string; role:'employee'|'manager'|'admin'; language:'en'|'si'|'ta'; email:string};
 export type Page = {items:RecordData[];total:number;page:number;size:number};
-export type Directory = {branches:RecordData[]; departments:RecordData[]};
+export type Directory = {branches:RecordData[];};
 export const company='Infosys Systems Solutions Private Limited';
 export const slogan='Total Life Time Solution';
 export async function api<T>(path:string, method='GET', value?:unknown):Promise<T>{

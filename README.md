@@ -29,7 +29,7 @@ npm run admin
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173). Use `localhost` consistently so that the session cookie and browser origin match. Create at least one branch and department before opening registration. Remove the initial admin password from the environment file after bootstrap.
+Open [http://localhost:5173](http://localhost:5173). Use `localhost` consistently so that the session cookie and browser origin match. Create at least one active branch before opening registration. Remove the initial admin password from the environment file after bootstrap.
 
 Vite copies the provided full-color logo into `frontend/public/brand/iss-logo.png` on first start or build when it can read the original attachment. If the attachment has moved, place the original PNG at that location or set `WORKFORCE360_LOGO` to its absolute path before starting Vite.
 

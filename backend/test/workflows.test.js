@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto';
 import test from 'node:test';
 import mongoose from 'mongoose';
 import {createApp} from '../src/index.js';
-import {Attendance,Branch,Department,Rating,User,connect} from '../src/models.js';
+import {Attendance,Branch,Rating,User,connect} from '../src/models.js';
 import {businessDay,hashPassword} from '../src/http.js';
 import {calculate} from '../src/attendance.js';
 
@@ -44,13 +44,15 @@ test('MongoDB role boundaries and attendance, work, evaluation and report workfl
       {name:'Colombo',code:'CMB',opening:'08:30',closing:'17:00',grace:10,days:[1,2,3,4,5]},
       {name:'Kandy',code:'KDY',opening:'08:30',closing:'17:00',grace:10,days:[1,2,3,4,5]}
     ]);
-    const department=await Department.create({name:'Operations',designations:['Officer','Manager']});
     const outside=await User.create({name:'Other Manager',email:'other@example.test',employeeCode:'M2',role:'manager',
-      status:'active',branch:b._id,department:department._id,passwordHash});
+      status:'active',branch:b._id,passwordHash});
     const register=async(role,email,employeeCode,designation)=>expect(request('/account/register','POST',{
-      name:employeeCode,employeeCode,email,contact:'',branch:a._id,department:department._id,designation,role,password,confirm:password
+      name:employeeCode,employeeCode,email,contact:'',branch:a._id,designation,role,password,confirm:password
     }),201);
-    const emp=(await register('employee','employee@example.test','E1','Officer')).data;
+    const directory=(await expect(request('/account/directory','GET'),200)).data;
+    assert.deepEqual(Object.keys(directory),['branches']);
+    assert.equal(directory.branches.length,2);
+    const emp=(await register('employee','employee@example.test','E1')).data;
     const mgr=(await register('manager','manager@example.test','M1','Manager')).data;
     await expect(login(emp.email),403);
     const adminCookie=(await expect(login(admin.email),200)).cookie;

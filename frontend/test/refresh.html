@@ -67,7 +67,7 @@ try{
   let refresh=false;
   window.fetch=async path=>{
     if(path==='/api/account/me')return Response.json({_id:'test',role:'employee',name:'Demo',language:'en'});
-    if(path==='/api/account/directory')return Response.json({branches:[],departments:[]});
+    if(path==='/api/account/directory')return Response.json({branches:[]});
     if(path==='/api/insights/overview')return refresh?new Promise(resolve=>pending.push(resolve)):Response.json(info);
     return Response.json({});
   };

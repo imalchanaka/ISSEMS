@@ -10,7 +10,7 @@ const status=['pending','active','rejected','suspended','inactive','deleted'];
 export function PeopleScreen({directory,revision,saved}:ScreenProps){
   const {t}=useTranslation();
   const [tab,setTab]=useState('users'),[page,setPage]=useState(1),[editor,setEditor]=useState<Editor|null>(null),[profile,setProfile]=useState<RecordData|null>(null);
-  const [filter,setFilter]=useState({search:'',status:''});
+  const [filter,setFilter]=useState({search:'',status:'',role:''});
   const result=useRequest<Page>(`/directory/${tab}?`+query({page,...(tab==='users'?filter:{})}),revision);
   const role=(value:string)=>t({employee:'Employee',manager:'Manager',admin:'Administrator'}[value]||value);
   function person(row?:RecordData){
@@ -29,26 +29,25 @@ export function PeopleScreen({directory,revision,saved}:ScreenProps){
       run:form=>{const data=values(form);return api(row?`/directory/branches/${row._id}`:'/directory/branches',row?'PUT':'POST',
         {...data,grace:Number(data.grace),days:data.days.split(',').map(Number),active:data.active==='true'});}});
   }
-  function department(row?:RecordData){
-    setEditor({title:row?'Edit':'Add department',fields:[field('name','Name',{initial:row?.name}),field('designations','Designations',{type:'textarea',wide:true,initial:row?.designations?.join('\n')})],
-      run:form=>{const data=values(form);return api(row?`/directory/departments/${row._id}`:'/directory/departments',row?'PUT':'POST',
-        {...data,designations:data.designations.split(/\r?\n|,/).map(item=>item.trim()).filter(Boolean)});}});
-  }
-  const tabs=[['users','People'],['branches','Branches'],['departments','Departments']];
-  const users=tab==='users',branches=tab==='branches';
+  const tabs=[['users','People'],['branches','Branches']];
+  const users=tab==='users';
   return <Panel title={tabs.find(([key])=>key===tab)?.[1]||'People'}
-    actions={<Button onClick={()=>users?person():branches?branch():department()}>{users?'Create account':branches?'Add branch':'Add department'}</Button>}>
+    actions={<Button onClick={()=>users?person():branch()}>{users?'Create account':'Add branch'}</Button>}>
     <div className="switches"><div className="row">{tabs.map(([key,label])=><Button plain={tab!==key} key={key} onClick={()=>{setTab(key);setPage(1);}}>{label}</Button>)}</div>
       {users&&<div className="row"><input aria-label={t('Search')} placeholder={t('Search')} value={filter.search} onChange={e=>{setFilter({...filter,search:e.target.value});setPage(1);}}/>
+        <select aria-label={t('Role')} value={filter.role} onChange={e=>{setFilter({...filter,role:e.target.value});setPage(1);}}>
+          <option value="">{t('Role')} · {t('All')}</option>
+          <option value="employee">{t('Employee')}</option><option value="manager">{t('Manager')}</option>
+        </select>
         <select aria-label={t('Account status')} value={filter.status} onChange={e=>{setFilter({...filter,status:e.target.value});setPage(1);}}>
           <option value="">{t('All')}</option>{status.map(key=><option value={key} key={key}>{t(key)}</option>)}</select></div>}</div>
-    <Load request={result}><Table head={users?['Employee ID','Name','Email','Role','Branch','Status','Action']:branches?
-      ['Branch code','Name','Address','Manager','Opening time','Closing time','Grace minutes','Status','Action']:['Department','Designations','Action']}
+    <Load request={result}><Table head={users?['Employee ID','Name','Email','Role','Branch','Status','Action']:
+      ['Branch code','Name','Address','Manager','Opening time','Closing time','Grace minutes','Status','Action']}
       rows={(result.result?.items||[]).map(row=>users?[row.employeeCode,row.name,row.email,role(row.role),nameOf(row.branch),<Badge status={row.status}/>,
         row.role==='admin'?'—':<div className="row"><Button plain onClick={()=>person(row)}>Edit</Button>
-          {row.role==='employee'&&<Button plain onClick={()=>setProfile(row)}>Profile</Button>}</div>]:branches?[row.code,row.name,row.address,
+          {row.role==='employee'&&<Button plain onClick={()=>setProfile(row)}>Profile</Button>}</div>]:[row.code,row.name,row.address,
         row.managers?.map((manager:RecordData)=>manager.name)?.join(', ')||'—',row.opening,row.closing,row.grace,
-        <Badge status={row.active?'Active':'Inactive'}/>,<Button plain onClick={()=>branch(row)}>Edit</Button>]:[row.name,row.designations?.join(', ')||'—',<Button plain onClick={()=>department(row)}>Edit</Button>])}/>
+        <Badge status={row.active?'Active':'Inactive'}/>,<Button plain onClick={()=>branch(row)}>Edit</Button>])}/>
       <Pager data={result.result} page={page} setPage={setPage}/></Load>
     <Editing editor={editor} close={()=>setEditor(null)} saved={saved}/>
     {profile&&<EmployeeProfile employee={profile} close={()=>setProfile(null)} revision={revision}/>}
@@ -74,7 +73,7 @@ function EmployeeProfile({employee,close,revision}:{employee:RecordData;close:()
     });
   }
   return <Modal title="Profile" close={close}><div className="stack">
-    <h3>{employee.name}</h3><p>{employee.employeeCode} · {nameOf(employee.branch)} · {nameOf(employee.department)}</p>
+    <h3>{employee.name}</h3><p>{employee.employeeCode} · {nameOf(employee.branch)}</p>
     <div className="row">{Object.entries(labels).map(([id,label])=><Button key={id} plain={tab!==id}
       onClick={()=>{setTab(id);setPage(1);}}>{label}</Button>)}</div>
     <Load request={result}><Table head={['Date','Details','Status','Feedback']} rows={tableRows()}/>

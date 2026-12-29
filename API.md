@@ -2,12 +2,14 @@
 
 The local UI proxies `/api` requests through Vite. Write requests accept JSON. Authentication uses an HTTP-only session cookie. List endpoints return `items`, `page`, `size` and `total`.
 
+`GET /account/directory` returns `{branches}` with active branches. Registration and account creation require a branch ID and an employee or manager role. Designation is optional free text (up to 100 characters). Admins can filter `GET /directory/users` by role or branch.
+
 | Prefix | Endpoints | Access |
 |---|---|---|
 | `/account` | `GET /directory`, `POST /register`, `POST /login`, `POST /forgot-password`, `POST /reset-password` | Public |
 | `/account` | `GET/PATCH /me`, `GET /me/picture`, `POST /me/password`, `POST /logout` | Signed in |
 | `/directory` | `GET /users` | Admin or manager for their branch |
-| `/directory` | `POST /users`, `PATCH /users/:id`, `GET/POST /branches`, `PUT /branches/:id`, `GET/POST /departments`, `PUT /departments/:id` | Admin |
+| `/directory` | `POST /users`, `PATCH /users/:id`, `GET/POST /branches`, `PUT /branches/:id` | Admin |
 | `/attendance` | `GET /`, `GET /:id/reason/:file` | Role and record scope |
 | `/attendance` | `POST /check-in`, `POST /check-out`, `PUT /:id/reason` | Employee |
 | `/attendance` | `POST /absence` | Employee or branch manager |

@@ -1,0 +1,62 @@
+<!doctype html>
+<!-- Local Vite regression test. No API or event stream reaches a database. -->
+<pre id="outcome">RUNNING</pre>
+<div id="root"></div>
+<script type="module">
+const outcome=document.querySelector('#outcome');
+const wait=()=>new Promise(resolve=>setTimeout(resolve,50));
+const check=(ok,message)=>{if(!ok)throw Error(message)};
+const branch={_id:'b',name:'Example',code:'EX',active:true};
+const employee={_id:'e',role:'employee',name:'Sample',employeeCode:'E',email:'e@example.test',
+  designation:'Officer',status:'active',branch};
+const admin={_id:'a',role:'admin',name:'Admin',language:'en'};
+const paths=[];
+window.EventSource=class {addEventListener(){} close(){}};
+window.fetch=async path=>{
+  paths.push(path);
+  if(path==='/api/account/me')return Response.json(admin);
+  if(path==='/api/account/directory')return Response.json({branches:[branch]});
+  if(path==='/api/insights/overview')return Response.json({metrics:{},monthlyTrend:[],chart:[],taskTrend:[],ratingTrend:[]});
+  return Response.json({items:[path.includes('/branches')?branch:employee],total:1,page:1,size:10});
+};
+const click=async label=>{
+  const target=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===label||b.ariaLabel===label);
+  check(target,'missing '+label);
+  target.click();
+  await wait();
+};
+function fields(){
+  const form=document.querySelector('form');
+  check(form&&form.branch.required&&form.branch.options.length===2,'branch');
+  check(form.role.options.length===3&&!form.designation.required&&form.designation.type==='text','account fields');
+  check(!form.querySelector('[name=department]'),'obsolete field');
+  return form;
+}
+try{
+  await import('../src/main.tsx');
+  for(let i=0;i<100&&!document.querySelector('aside');i++)await wait();
+  await click('People');
+  check(!document.querySelector('.content').innerText.includes('Department'),'obsolete tab');
+  await click('Create account');
+  fields();
+  await click('Close');
+  await click('Edit');
+  const form=fields();
+  check(form.designation.value==='Officer'&&form.branch.value==='b','retained values');
+  await click('Close');
+  const role=document.querySelector('select[aria-label=Role]');
+  role.value='manager';
+  role.dispatchEvent(new Event('change',{bubbles:true}));
+  await wait();
+  check(paths.some(path=>path.includes('role=manager')),'role query');
+  await click('Branches');
+  await click('Add branch');
+  check(document.querySelector('input[name=code]'),'branch editor');
+  await click('Close');
+  await click('Sign out');
+  await click('Register for access');
+  fields();
+  check(!paths.some(path=>path.includes('department')),'obsolete request');
+  outcome.textContent='PASS accounts, role filter, branches, registration';
+}catch(error){outcome.textContent='FAIL '+error.message}
+</script>

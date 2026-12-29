@@ -55,7 +55,6 @@ export function AttendanceScreen({user,directory,revision,saved,error}:ScreenPro
     field('punctuality','Punctuality',{choices:['On Time','Late'],required:false}),
     ...(!mine?[field('employee','Employee',{choices:choices((people.result?.items||[]).filter(x=>x.role==='employee')),required:false})]:[]),
     ...(admin?[field('branch','Branch',{choices:choices(directory.branches),required:false}),
-      field('department','Department',{choices:choices(directory.departments),required:false}),
       field('manager','Manager',{choices:choices((people.result?.items||[]).filter(x=>x.role==='manager')),required:false})]:[])].map(input=>({...input,initial:filters[input.name]}));
   return <>
     {mine&&<section className="attendance-hero"><div><h2>{t('Attendance')}</h2><p>{t('Time is recorded by the system.')}</p></div>

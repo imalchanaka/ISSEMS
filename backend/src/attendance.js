@@ -26,7 +26,7 @@ const startNotice=record=>H.notifyManagers(record.branch,'Attendance requires re
 const enrich=q=>q.populate('employee','name employeeCode').populate('branch','name code').populate('reviewer','name');
 export async function attendanceFilter(req) {
   const input=z.object({
-    employee:H.objectId.optional(),branch:H.objectId.optional(),department:H.objectId.optional(),manager:H.objectId.optional(),
+    employee:H.objectId.optional(),branch:H.objectId.optional(),manager:H.objectId.optional(),
     date:H.day.optional(),from:H.day.optional(),through:H.day.optional(),month:z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional(),
     review:z.enum(reviewStates).optional(),classification:z.enum(classifications).optional(),punctuality:z.enum(['On Time','Late']).optional()
   }).parse(req.query);
@@ -34,7 +34,6 @@ export async function attendanceFilter(req) {
   if (req.user.role==='admin') {
     if (input.branch) filter.branch=input.branch;
     if (input.manager) filter.reviewer=input.manager;
-    if (input.department) filter.employee={$in:await User.find({department:input.department}).distinct('_id')};
   }
   if (input.employee && req.user.role!=='employee') {
     if (filter.employee) filter.$and=[{employee:input.employee}]; else filter.employee=input.employee;

@@ -28,7 +28,7 @@ const screens:Record<Screen,ComponentType<ScreenProps>>={
 const restricted=['People','Reports','Audit history'];
 const roleLabel={employee:'Employee',manager:'Manager',admin:'Administrator'};
 const developmentBrand='/brand/iss-logo.png';
-const emptyDirectory={branches:[],departments:[]};
+const emptyDirectory={branches:[]};
 const initialToken=new URLSearchParams(location.search).get('reset');
 if(initialToken)history.replaceState(null,'',location.pathname);
 
@@ -164,7 +164,7 @@ function Profile({user,directory,saved}:ScreenProps){
   return <>
     <Panel title="Profile"><div className="profile">
       {picture?<img className="avatar large" src={'/api/account/me/picture?v='+revision} onError={()=>setPicture(false)} alt=""/>:<span className="avatar large">{user.name.slice(0,1)}</span>}
-      <div><h3>{user.name}</h3><p>{user.email}</p><small>{user.employeeCode} · {nameOf(directory.branches.find(branch=>branch._id===user.branch))} · {user.designation}</small></div>
+      <div><h3>{user.name}</h3><p>{user.email}</p><small>{user.employeeCode} · {nameOf(directory.branches.find(branch=>branch._id===user.branch))}{user.designation&&' · '+user.designation}</small></div>
     </div>
     <Form fields={[field('contact','Contact number',{initial:user.contact,required:false}),field('pictures','Profile picture',{type:'file',required:false})]} action={async form=>{
       await api('/account/me','PATCH',{...values(form),pictures:await uploadFiles(form.getAll('pictures'))});setRevision(value=>value+1);setPicture(true);saved();

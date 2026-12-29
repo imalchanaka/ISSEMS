@@ -17,8 +17,7 @@ export function accountFields(directory:Directory, defaults:RecordData={} as Rec
     field('employeeCode','Employee ID',{initial:defaults.employeeCode}),field('name','Full name',{initial:defaults.name}),
     field('email','Email',{type:'email',initial:defaults.email}),field('contact','Contact number',{required:false,initial:defaults.contact}),
     field('branch','Branch',{choices:choices(directory.branches),initial:defaults.branch?._id||defaults.branch}),
-    field('department','Department',{choices:choices(directory.departments),initial:defaults.department?._id||defaults.department}),
-    field('designation','Designation',{choices:[...new Set(directory.departments.flatMap(dept=>dept.designations||[]))] as string[],initial:defaults.designation}),
+    field('designation','Designation',{required:false,initial:defaults.designation}),
     field('role','Requested role',{choices:[['employee','Employee'],['manager','Manager']],initial:defaults.role})
   ];
 }

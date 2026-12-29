@@ -16,13 +16,12 @@ export const Branch = make('Branch', 'branches', {
   address: text, contact: text, opening: String, closing: String, grace: Number,
   days: [Number], active: {type: Boolean, default: true}
 });
-export const Department = make('Department', 'departments', {
-  name: {type: String, unique: true, required: true}, designations: [String]
-});
 export const User = make('User', 'users', {
   employeeCode: {type: String, unique: true, required: true}, name: String,
   email: {type: String, unique: true, required: true}, contact: text,
-  branch: id('Branch', false), department: id('Department', false), designation: text,
+  branch: id('Branch', false), designation: text,
+  // Preserve legacy references without loading or editing them.
+  department: {type: Schema.Types.ObjectId, select: false, immutable: true},
   picture: upload, passwordHash: {type: String, required: true, select: false},
   role: {type: String, enum: ['employee','manager','admin'], required: true},
   status: {type: String, enum: ['pending','active','rejected','suspended','inactive','deleted'], default: 'pending'},
@@ -84,7 +83,7 @@ export const Complaint = make('Complaint','complaints',{
   branch:id('Branch'), author:id('User'), title:String, description:String,
   employee:id('User',false), status:{type:String,default:'New'}, response:text
 }, [[{branch:1,createdAt:-1},{}]]);
-export const publicUser = '_id employeeCode name email contact role status branch department designation language';
+export const publicUser = '_id employeeCode name email contact role status branch designation language';
 export const connect = async uri => {
   await mongoose.connect(uri, {serverSelectionTimeoutMS: 8000});
   await Promise.all(Object.values(mongoose.models).map(entry => entry.init()));

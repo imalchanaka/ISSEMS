@@ -2,7 +2,7 @@ import {Router} from 'express';
 import rateLimit from 'express-rate-limit';
 import nodemailer from 'nodemailer';
 import {z} from 'zod';
-import {Branch, Department, Reset, Session, User, publicUser} from './models.js';
+import {Branch, Reset, Session, User, publicUser} from './models.js';
 import * as H from './http.js';
 
 export const accounts = Router();
@@ -10,27 +10,26 @@ const limited = rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:true,leg
 const role = z.enum(['employee','manager']);
 const identityFields = {
   employeeCode:H.required(50),name:H.required(100),email:H.email,contact:H.optional(36),
-  branch:H.objectId,department:H.objectId,designation:H.required(100),role
+  branch:H.objectId,designation:z.string().trim().max(100).optional(),role
 };
 const registration = z.object({...identityFields,password:H.password,confirm:z.string(),pictures:H.fileInput});
 const safeUser = user => Object.fromEntries(publicUser.split(' ').map(key => [key,user[key]]));
 const notifyStatus = (user,status) => H.notify(user._id,`Account ${status}`);
-async function validateDepartment(branchId, departmentId, designation, activeOnly = true) {
-  H.must(await Branch.findOne({_id:branchId,...(activeOnly?{active:true}:{})}),'Office is unavailable');
-  H.must(await Department.findOne({_id:departmentId,designations:designation}),'Select a valid department and designation');
+async function validateBranch(branchId) {
+  H.must(await Branch.findOne({_id:branchId,active:true}),'Office is unavailable');
 }
 async function register(req,res,status) {
   const data = H.read(req,registration);
   const {password,confirm,pictures,...identity} = data;
   if (password!==confirm) H.fail(400,'Passwords do not match');
-  await validateDepartment(identity.branch,identity.department,identity.designation);
+  await validateBranch(identity.branch);
   const [picture] = H.files(pictures,true);
   const user = await User.create({...identity,passwordHash:await H.hashPassword(password),picture,status});
   res.status(201).json(safeUser(user));
 }
 accounts.get('/directory',async (_req,res) => {
-  const [branches,departments] = await Promise.all([Branch.find({active:true}).select('name code').lean(),Department.find().select('name designations').lean()]);
-  res.json({branches,departments});
+  const branches=await Branch.find({active:true}).select('name code').lean();
+  res.json({branches});
 });
 accounts.post('/register',limited,(req,res)=>register(req,res,'pending'));
 accounts.post('/login',limited,async (req,res) => {
@@ -110,7 +109,7 @@ directory.get('/users',H.roles('admin','manager'),async (req,res) => {
     const safe=query.search.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
     filter.$or=['name','employeeCode','email'].map(key=>({[key]:{$regex:safe,$options:'i'}}));
   }
-  res.json(await H.list(req,User,filter,q=>q.select(publicUser).populate('branch','name code').populate('department','name')));
+  res.json(await H.list(req,User,filter,q=>q.select(publicUser).populate('branch','name code')));
 });
 directory.post('/users',admin,(req,res)=>register(req,res,'active'));
 directory.patch('/users/:id',admin,async (req,res) => {
@@ -118,8 +117,8 @@ directory.patch('/users/:id',admin,async (req,res) => {
   const target=H.ref(req);
   await H.transaction(async () => {
     const user=H.must(await User.findOne({_id:target,role:{$ne:'admin'}}));
-    if (data.status==='active'||data.branch||data.department||data.designation) {
-      await validateDepartment(data.branch||user.branch,data.department||user.department,data.designation||user.designation);
+    if (data.status==='active'||data.branch) {
+      await validateBranch(data.branch||user.branch);
     }
     const before=user.status;
     user.set(data);
@@ -148,7 +147,3 @@ const checkSchedule = data => {
 };
 directory.post('/branches',admin,async (req,res)=>res.status(201).json(await Branch.create(checkSchedule(H.read(req,branchInput)))));
 directory.put('/branches/:id',admin,async (req,res)=>res.json(H.must(await Branch.findByIdAndUpdate(H.ref(req),{$set:checkSchedule(H.read(req,branchInput))},{new:true,runValidators:true}))));
-directory.get('/departments',admin,async (req,res)=>res.json(await H.list(req,Department,{})));
-const dept=z.object({name:H.required(100),designations:z.array(H.required(100)).min(1).max(60)});
-directory.post('/departments',admin,async (req,res)=>res.status(201).json(await Department.create(H.read(req,dept))));
-directory.put('/departments/:id',admin,async (req,res)=>res.json(H.must(await Department.findByIdAndUpdate(H.ref(req),{$set:H.read(req,dept)},{new:true,runValidators:true}))));
