@@ -22,7 +22,7 @@ export function PeopleScreen({directory,revision,saved}:ScreenProps){
   function branch(row?:RecordData){
     setEditor({title:row?'Edit':'Add branch',
       fields:[field('name','Name',{initial:row?.name}),field('code','Branch code',{initial:row?.code}),
-        field('address','Address',{initial:row?.address,required:false}),field('contact','Contact number',{initial:row?.contact,required:false}),
+        field('address','Address / Location ID',{initial:row?.address,required:false}),field('contact','Contact number',{initial:row?.contact,required:false}),
         field('opening','Opening time',{type:'time',initial:row?.opening||'08:30'}),field('closing','Closing time',{type:'time',initial:row?.closing||'17:00'}),
         field('grace','Grace minutes',{type:'number',initial:row?.grace??10}),field('days','Working days',{initial:row?.days?.join(',')||'1,2,3,4,5'}),
         field('active','Status',{choices:[['true','Active'],['false','Inactive']],initial:String(row?.active??true)})],
@@ -42,7 +42,7 @@ export function PeopleScreen({directory,revision,saved}:ScreenProps){
         <select aria-label={t('Account status')} value={filter.status} onChange={e=>{setFilter({...filter,status:e.target.value});setPage(1);}}>
           <option value="">{t('All')}</option>{status.map(key=><option value={key} key={key}>{t(key)}</option>)}</select></div>}</div>
     <Load request={result}><Table head={users?['Employee ID','Name','Email','Role','Branch','Status','Action']:
-      ['Branch code','Name','Address','Manager','Opening time','Closing time','Grace minutes','Status','Action']}
+      ['Branch code','Name','Address / Location ID','Manager','Opening time','Closing time','Grace minutes','Status','Action']}
       rows={(result.result?.items||[]).map(row=>users?[row.employeeCode,row.name,row.email,role(row.role),nameOf(row.branch),<Badge status={row.status}/>,
         row.role==='admin'?'—':<div className="row"><Button plain onClick={()=>person(row)}>Edit</Button>
           {row.role==='employee'&&<Button plain onClick={()=>setProfile(row)}>Profile</Button>}</div>]:[row.code,row.name,row.address,

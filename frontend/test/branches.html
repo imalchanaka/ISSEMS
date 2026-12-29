@@ -6,7 +6,7 @@
 const outcome=document.querySelector('#outcome');
 const wait=()=>new Promise(resolve=>setTimeout(resolve,50));
 const check=(ok,message)=>{if(!ok)throw Error(message)};
-const branch={_id:'b',name:'Example',code:'EX',active:true};
+const branch={_id:'b',name:'Example',code:'EX',address:'10 Example Road',active:true};
 const employee={_id:'e',role:'employee',name:'Sample',employeeCode:'E',email:'e@example.test',
   designation:'Officer',status:'active',branch};
 const admin={_id:'a',role:'admin',name:'Admin',language:'en'};
@@ -50,7 +50,32 @@ try{
   await wait();
   check(paths.some(path=>path.includes('role=manager')),'role query');
   await click('Branches');
+  const {default:i18n}=await import('../src/i18n.ts');
+  const key='Address / Location ID';
+  const checkModal=()=>{
+    const dialog=document.querySelector('.dialog');
+    const box=dialog.getBoundingClientRect();
+    check(box.left>=0&&box.right<=innerWidth&&box.top>=0&&box.bottom<=innerHeight,'dialog bounds');
+    check(dialog.scrollWidth<=dialog.clientWidth,'horizontal overflow');
+    if(innerWidth>=800)check(box.width>620,'desktop width');
+  };
   await click('Add branch');
+  const address=document.querySelector('input[name=address]');
+  check(address&&!address.required&&document.querySelectorAll('input[name=address]').length===1,'single optional field');
+  address.value='LOC-001';
+  for(const lang of ['si','ta','en']){
+    await i18n.changeLanguage(lang);
+    await wait();
+    const label=i18n.t(key);
+    check(lang==='en'||label!==key,'translation '+lang);
+    check(address.labels[0].textContent===label&&document.querySelector('.content').textContent.includes(label),'label '+lang);
+    checkModal();
+  }
+  check(new FormData(address.form).get('address')==='LOC-001','location ID payload');
+  await click('Close');
+  await click('Edit');
+  check(document.querySelector('input[name=address]').value===branch.address,'existing address');
+  checkModal();
   check(document.querySelector('input[name=code]'),'branch editor');
   await click('Close');
   await click('Sign out');

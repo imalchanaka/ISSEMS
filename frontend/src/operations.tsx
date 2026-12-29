@@ -7,7 +7,7 @@ export type ScreenProps={user:User;directory:Directory;revision:number;saved:()=
 type Editor={title:string;fields:Field[];run:(form:FormData)=>Promise<unknown>;label?:string};
 export function Editing({editor,close,saved}:{editor:Editor|null;close:()=>void;saved:()=>void}){
   if(!editor)return null;
-  return <Modal title={editor.title} close={close}><Form fields={editor.fields} submit={editor.label} action={async form=>{
+  return <Modal title={editor.title} close={close} compact={editor.fields.length===0}><Form fields={editor.fields} submit={editor.label} action={async form=>{
     await editor.run(form);close();saved();
   }}/></Modal>;
 }

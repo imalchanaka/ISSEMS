@@ -38,7 +38,7 @@ const words:Record<string,string>={
   'Task ratings':'කාර්ය ශ්‍රේණිගත කිරීම්','Performance evaluations':'කාර්ය සාධන ඇගයීම්','New evaluation':'නව ඇගයීම',
   'Create account':'ගිණුමක් සාදන්න','Account status':'ගිණුම් තත්ත්වය','Approve account':'ගිණුම අනුමත කරන්න',
   'Add branch':'ශාඛාවක් එක් කරන්න','Branch code':'ශාඛා කේතය','Name':'නම',
-  'Address':'ලිපිනය','Opening time':'විවෘත කරන වේලාව','Closing time':'වසන වේලාව','Grace minutes':'සහන මිනිත්තු',
+  'Address / Location ID':'ලිපිනය / ස්ථාන හැඳුනුම් අංකය','Opening time':'විවෘත කරන වේලාව','Closing time':'වසන වේලාව','Grace minutes':'සහන මිනිත්තු',
   'Working days':'වැඩ කරන දින','Active':'සක්‍රියයි','Inactive':'අක්‍රියයි',
   'Record correction':'වාර්තාව සංශෝධනය','Correction reason':'සංශෝධනයට හේතුව','Mark as read':'කියවූ ලෙස සලකුණු කරන්න',
   'Approaching deadlines':'ආසන්න කාලසීමා','Change password':'මුරපදය වෙනස් කරන්න','Export Excel':'Excel ලෙස සුරකින්න',

@@ -136,7 +136,7 @@ const tamil:Record<string,string>={
   "Add branch": "கிளையைச் சேர்க்கவும்",
   "Branch code": "கிளைக் குறியீடு",
   "Name": "பெயர்",
-  "Address": "முகவரி",
+  "Address / Location ID": "முகவரி / இட அடையாள இலக்கம்",
   "Opening time": "திறக்கும் நேரம்",
   "Closing time": "மூடும் நேரம்",
   "Grace minutes": "அனுமதிக்கப்படும் தாமதம் (நிமிடங்கள்)",

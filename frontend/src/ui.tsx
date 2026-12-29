@@ -61,9 +61,9 @@ export function Form({fields,action,submit='Save'}:{fields:Field[];action:(value
   })}{error&&<p className="error wide" role="alert">{error}</p>}<div className="wide"><Button submit disabled={busy}>{busy?'Loading':submit}</Button></div></form>;
 }
 export const values=(form:FormData)=>Object.fromEntries([...form].filter(([_,value])=>typeof value==='string')) as Record<string,string>;
-export function Modal({title,close,children}:{title:string;close:()=>void;children:ReactNode}){
+export function Modal({title,close,children,compact=false}:{compact?:boolean;title:string;close:()=>void;children:ReactNode}){
   return <Dialog.Root open onOpenChange={open=>{if(!open)close();}}><Dialog.Portal><Dialog.Overlay className="overlay"/>
-    <Dialog.Content className="dialog"><Dialog.Title><Label>{title}</Label></Dialog.Title><Dialog.Description className="sr-only"><Label>{title}</Label></Dialog.Description>
+    <Dialog.Content className={compact?'dialog dialog-compact':'dialog'}><Dialog.Title><Label>{title}</Label></Dialog.Title><Dialog.Description className="sr-only"><Label>{title}</Label></Dialog.Description>
       <Dialog.Close className="icon dialog-close" aria-label="Close"><X size={18}/></Dialog.Close>{children}
     </Dialog.Content></Dialog.Portal></Dialog.Root>;
 }

@@ -124,8 +124,9 @@ textarea {resize:vertical;}select[multiple] {min-height:101px;}
 summary {cursor:pointer;color:var(--muted);font-size:.84rem;}
 .pager {display:flex;align-items:center;gap:8px;justify-content:flex-end;margin-top:13px;font-size:.8rem;}
 .overlay {position:fixed;inset:0;z-index:10;background:#07142b93;}
-.dialog {position:fixed;z-index:11;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(92vw,620px);
-  max-height:88dvh;overflow:auto;border-radius:13px;padding:22px;border:1px solid var(--line);background:var(--surface);color:var(--ink);}
+.dialog {position:fixed;z-index:11;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(calc(100vw - 24px),720px);box-sizing:border-box;
+  max-height:min(92dvh,calc(100dvh - 24px));overflow:auto;border-radius:13px;padding:clamp(16px,3vw,24px);border:1px solid var(--line);background:var(--surface);color:var(--ink);}
+.dialog-compact {max-width:420px;}
 .dialog h2 {padding-right:36px;margin:0 0 16px;}
 .dialog-close {position:absolute;top:11px;right:11px;}
 .empty {text-align:center;color:var(--muted);padding:21px;}
