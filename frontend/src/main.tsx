@@ -178,8 +178,8 @@ function App(){
   const [user,setUser]=useState<User|null>(null),[initialized,setInitialized]=useState(false);
   const [screen,setScreen]=useState<Screen>('Overview'),[revision,setRevision]=useState(0),[collapsed,setCollapsed]=useState(false),
     [dark,setDark]=useState(localStorage.getItem('workforce360-theme')==='dark'),[toast,setToast]=useState('');
-  const directory=useRequest<Directory>('/account/directory',revision);
-  const notices=useRequest<{unread:number}>(user?'/insights/notifications?size=1':'/health',revision);
+  const directory=useRequest<Directory>('/account/directory',revision,user?._id);
+  const notices=useRequest<{unread:number}>(user?'/insights/notifications?size=1':'/health',revision,user?._id);
   useEffect(()=>{
     let active=true;
     if(initialToken){setInitialized(true);return;}
@@ -224,7 +224,7 @@ function App(){
       </div></header>
       <main className="content"><header className="page-heading"><div><p>{t(roleLabel[user.role])}</p><h1>{t(screen)}</h1></div>
         <Button plain onClick={()=>void reload()}>Refresh</Button></header>
-        <View key={screen} user={user} directory={directory.result||emptyDirectory} revision={revision} saved={saved} error={setToast}/>
+        <View key={user._id+':'+screen} user={user} directory={directory.result||emptyDirectory} revision={revision} saved={saved} error={setToast}/>
       </main>
     </div>
     <div className="toast" role="status">{toast?t(toast):''}</div>

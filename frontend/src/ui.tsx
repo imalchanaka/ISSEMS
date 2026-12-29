@@ -76,23 +76,33 @@ export function Table({head,rows}:{head:string[];rows:ReactNode[][]}){
     <tbody>{rows.length?rows.map((row,i)=><tr key={i}>{row.map((cell,j)=><td key={j}>{cell}</td>)}</tr>):
       <tr><td colSpan={head.length} className="empty"><Label>No records found</Label></td></tr>}</tbody></table></div>;
 }
-export function useRequest<T>(url:string, revision:number){
-  const [result,setResult]=useState<T|null>(null);
-  const [error,setError]=useState('');
-  const [loading,setLoading]=useState(true);
+export function useRequest<T>(url:string, revision:number, accountId=''){
+  const [state,setState]=useState({url,accountId,result:null as T|null,error:'',loading:true});
   useEffect(()=>{
     let current=true;
-    setLoading(true);setError('');
-    api<T>(url).then(data=>{if(current)setResult(data);}).catch((problem:Error)=>{if(current)setError(problem.message);})
-      .finally(()=>{if(current)setLoading(false);});
+    setState(previous=>({
+      url,accountId,error:'',loading:true,
+      result:previous.url===url&&previous.accountId===accountId?previous.result:null
+    }));
+    api<T>(url).then(result=>{
+      if(current)setState({url,accountId,result,error:'',loading:false});
+    }).catch((problem:Error&{status?:number})=>{
+      if(!current)return;
+      const denied=problem.status===401||problem.status===403;
+      setState(previous=>({...previous,loading:false,error:problem.message,result:denied?null:previous.result}));
+    });
     return ()=>{current=false;};
-  },[url,revision]);
-  return {result,error,loading};
+  },[url,revision,accountId]);
+  // Hide the previous query immediately, before the new effect runs.
+  if(state.url!==url||state.accountId!==accountId)return {result:null,error:'',loading:true};
+  return state;
 }
-export function Load({request,children}:{request:{error:string;loading:boolean};children:ReactNode}){
-  if(request.loading)return <div className="skeleton" role="status"><span className="sr-only"><Label>Loading</Label></span></div>;
-  if(request.error)return <p className="error" role="alert"><Label>{request.error}</Label></p>;
-  return <>{children}</>;
+export function Load({request,children}:{request:{result:unknown;error:string;loading:boolean};children:ReactNode}){
+  if(request.result===null&&request.loading)return <div className="skeleton" role="status"><span className="sr-only"><Label>Loading</Label></span></div>;
+  return <>
+    {request.result!==null&&children}
+    {request.error&&<p className="error" role="alert"><Label>{request.error}</Label></p>}
+  </>;
 }
 export function Pager({data,page,setPage}:{data:Page|null;page:number;setPage:(page:number)=>void}){
   if(!data||data.total<=data.size)return null;
