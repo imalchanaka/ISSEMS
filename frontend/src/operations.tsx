@@ -1,7 +1,7 @@
 import {useState,type ReactNode} from 'react';
 import {useTranslation} from 'react-i18next';
 import {api,businessDay,dateTime,hours,nameOf,query,uploadFiles,type Directory,type Page,type RecordData,type User} from './service';
-import {Badge,Button,Form,Label,Load,Modal,Pager,Panel,Table,approval,choices,dateStatuses,field,linkFile,taskStates,useRequest,values,type Field} from './ui';
+import {Badge,Button,Form,Label,Load,Modal,Pager,Panel,PriorityBadge,Table,approval,choices,dateStatuses,field,linkFile,taskStates,useRequest,values,type Field} from './ui';
 
 export type ScreenProps={user:User;directory:Directory;revision:number;saved:()=>void;error:(message:string)=>void};
 type Editor={title:string;fields:Field[];run:(form:FormData)=>Promise<unknown>;label?:string};
@@ -15,7 +15,7 @@ const dataField=(name:string,label:string,initial?:string)=>field(name,label,{ty
 const feedback=field('feedback','Feedback',{type:'textarea',wide:true,required:false});
 const attachments=field('attachments','Attachments',{type:'file',multiple:true,required:false,wide:true});
 const categories=['Transportation issue','Personal emergency','Medical reason','Family emergency','Weather conditions','Other'];
-const roleAction=(saved:()=>void,error:(message:string)=>void,run:()=>Promise<unknown>)=>void run().then(saved).catch((problem:Error)=>error(problem.message));
+const roleAction=(saved:()=>void,error:(message:string)=>void,run:()=>Promise<unknown>)=>void run().then(saved).catch((problem:Error&{feedbackNotified?:boolean})=>{if(!problem.feedbackNotified)error(problem.message);});
 export function AttendanceScreen({user,directory,revision,saved,error}:ScreenProps){
   const {t,i18n}=useTranslation();
   const [filters,setFilters]=useState<Record<string,string>>({}),[page,setPage]=useState(1),[editor,setEditor]=useState<Editor|null>(null);
@@ -153,7 +153,7 @@ export function TasksScreen({user,directory,revision,saved,error}:ScreenProps){
   }
   const boardItem=(row:RecordData)=><article className="work-item" key={row._id}>
     <strong>{definition(row).title}</strong><p>{nameOf(row.employee)} · {definition(row).due||row.day}</p>
-    {overdue(row)&&<Badge status="Overdue"/>}<Button plain onClick={()=>setDetail(row)}>Details</Button>
+    <PriorityBadge priority={definition(row).priority}/>{overdue(row)&&<Badge status="Overdue"/>}<Button plain onClick={()=>setDetail(row)}>Details</Button>
   </article>;
   const grouped=Array.from(new Set(rows.map(row=>definition(row).due||row.day))).filter(Boolean).sort();
   return <Panel title="Tasks" actions={admin&&linked?<Button onClick={()=>editOfficial()}>Create official task</Button>:
@@ -164,7 +164,7 @@ export function TasksScreen({user,directory,revision,saved,error}:ScreenProps){
     {mine&&!canWork&&<p className="error" role="status">{t(users.loading?'Loading':users.error||checkInMessage)}</p>}
     <Load request={lists}>
       {view==='List'?<Table head={['Task','Employee','Branch','Due date','Priority','Status','Action']} rows={rows.map(row=>[
-        <strong>{definition(row).title}</strong>,nameOf(row.employee),nameOf(row.branch),definition(row).due||row.day,<Label>{definition(row).priority}</Label>,
+        <strong>{definition(row).title}</strong>,nameOf(row.employee),nameOf(row.branch),definition(row).due||row.day,<PriorityBadge priority={definition(row).priority}/>,
         <div className="row"><Badge status={row.state}/>{overdue(row)&&<Badge status="Overdue"/>}</div>,actions(row)
       ])}/>:view==='Board'?<div className="board">{[...taskStates,'Ready to Submit'].map(state=><section key={state}>
         <h3>{t(state)}</h3>{rows.filter(row=>row.state===state).map(boardItem)}</section>)}</div>:
@@ -174,7 +174,7 @@ export function TasksScreen({user,directory,revision,saved,error}:ScreenProps){
     </Load>
     <Editing editor={editor} close={()=>setEditor(null)} saved={saved}/>
     {detail&&<Modal title="Task" close={()=>setDetail(null)}><div className="stack">
-      <h3>{definition(detail).title}</h3><small>{definition(detail)._id}</small><Badge status={detail.state}/>
+      <h3>{definition(detail).title}</h3><small>{definition(detail)._id}</small><div className="row"><Badge status={detail.state}/><PriorityBadge priority={definition(detail).priority}/></div>
       <p>{definition(detail).description}</p><p>{definition(detail).instructions||definition(detail).notes}</p>
       <p>{t('Start date')} · {definition(detail).start||definition(detail).day} · {t('Due date')} · {definition(detail).due||definition(detail).day}</p>
       {linked&&<p>{t('Assigned by')} · {nameOf(definition(detail).author)} · {dateTime(definition(detail).createdAt)}</p>}

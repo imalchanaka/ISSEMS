@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- No real API or database requests. -->
+<pre id="outcome">RUNNING</pre><div id="root"></div>
+<script type="module">
+const outcome=document.querySelector('#outcome');
+const wait=(ms=60)=>new Promise(resolve=>setTimeout(resolve,ms));
+const check=(ok,message)=>{if(!ok)throw Error(message)};
+const {api,businessDay}=await import('../src/service.ts');
+const admin={_id:'a',role:'admin',name:'Admin',language:'en'};
+const branch={_id:'b',name:'Colombo',code:'CMB',opening:'08:30',closing:'17:00',active:true,grace:10,days:[1,2,3,4,5]};
+const person={_id:'e',name:'Test employee',role:'employee',employeeCode:'E1',email:'e@example.test',branch,status:'active'};
+const priorities=['High','Medium','Low','Urgent'];
+let logged=false, fail=false, delayTasks=true, pendingTasks=[];
+const taskRows=priorities.map((priority,index)=>({_id:'t'+index,state:'Pending',employee:person,branch,task:{title:priority+' task',priority,due:businessDay()}}));
+const page=items=>Response.json({items,total:items.length,page:1,size:10});
+const events=[];window.addEventListener('workforce-feedback',event=>events.push(event.detail));
+window.EventSource=class{addEventListener(){} close(){}};
+window.fetch=async(path,options={})=>{
+ const method=options.method||'GET';
+ if(method!=='GET'){
+  if(fail){fail=false;return Response.json({message:'A record with these details already exists'},{status:409});}
+  if(path==='/api/account/login'){logged=true;return Response.json(admin);}
+  return Response.json({ok:true},{status:method==='POST'?201:200});
+ }
+ if(path==='/api/account/me')return logged?Response.json(admin):Response.json({message:'Sign in required'},{status:401});
+ if(path==='/api/account/directory')return Response.json({branches:[branch]});
+ if(path==='/api/insights/overview')return Response.json({metrics:{},monthlyTrend:[],chart:[],taskTrend:[],ratingTrend:[]});
+ if(path.startsWith('/api/directory/users'))return page([person]);
+ if(path.startsWith('/api/directory/branches'))return page([branch]);
+ if(path.startsWith('/api/work/assignments')){if(delayTasks){return new Promise(resolve=>pendingTasks.push(resolve));}return page(taskRows);}
+ return page([]);
+};
+const btn=label=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===label||b.ariaLabel===label);
+async function click(label){for(let i=0;i<100&&!btn(label);i++)await wait();check(btn(label),'missing '+label);btn(label).click();await wait();await wait();}
+const toast=()=>document.querySelector('.toast');
+function expectToast(msg,tone='success'){check(toast()?.textContent.includes(msg),'toast missing: '+msg+' actual '+toast()?.textContent);check(toast().classList.contains(tone),'incorrect toast tone');}
+function fill(data){const form=document.querySelector('form');for(const [key,value] of Object.entries(data)){const item=form.elements.namedItem(key);if(item)item.value=value;}}
+const data={employeeCode:'NEW',name:'Example Employee',email:'new@example.test',branch:'b',role:'employee',password:'LocalTestOnly-1234',confirm:'LocalTestOnly-1234'};
+try{
+ await import('../src/main.tsx');await click('Register for access');
+ fill(data);fail=true;await click('Register');expectToast('Operation failed: Register','error');check(toast().textContent.includes('already exists'),'specific error detail');
+ await click('Register');expectToast('Registration submitted successfully');
+ check(getComputedStyle(toast()).top==='18px'&&getComputedStyle(toast()).right==='18px','top right position');
+ fill({email:'admin@example.test',password:'LocalTestOnly-1234'});await click('Sign in');expectToast('Signed in successfully');
+ await click('People');await click('Create account');fill(data);await click('Save');expectToast('Employee created successfully');
+ await click('Edit');await click('Save');expectToast('Employee updated successfully');
+ await click('Branches');await click('Add branch');fill({name:'New branch',code:'NEW'});await click('Save');expectToast('Branch created successfully');
+ await click('Edit');await click('Save');expectToast('Branch updated successfully');
+ await click('Tasks');check(document.querySelector('.loading-state .loader-orbit'),'animated loading state');delayTasks=false;pendingTasks.forEach(resolve=>resolve(page(taskRows)));await wait();await wait();
+ for(const priority of priorities){const badge=document.querySelector('.priority-'+priority.toLowerCase());check(badge?.textContent===priority,'priority badge '+priority);check(getComputedStyle(badge).backgroundColor!=='rgba(0, 0, 0, 0)','priority styling '+priority);}
+ await click('Board');check(document.querySelectorAll('.work-item .priority').length===4,'board priorities');
+ const count=events.length;await api('/directory/users');check(events.length===count,'GET silently fetches');
+ await api('/attendance/check-in','POST');await wait();expectToast('Check-in successful');
+ await api('/work/official/o/progress','PATCH',{state:'Pending',reason:'Example'});await wait();expectToast('Task returned to pending successfully');
+ fail=true;try{await api('/directory/users','POST',{role:'employee'});}catch{}await wait();expectToast('Operation failed: Create employee','error');
+ const {default:i18n}=await import('../src/i18n.ts');for(const lang of ['si','ta']){await i18n.changeLanguage(lang);await wait();check(i18n.t('Employee created successfully')!=='Employee created successfully','missing translation '+lang);check(!toast().textContent.includes('Operation failed'),'toast translation '+lang);}
+ await i18n.changeLanguage('en');await api('/directory/branches/b','PUT',{});await wait();expectToast('Branch updated successfully');
+ await wait(5200);check(!toast().textContent,'toast auto-dismiss');
+ outcome.textContent='PASS registration/create/edit toasts, error details, top-right timeout, loader, priority badges, translations and silent GET';
+}catch(error){outcome.textContent='FAIL '+error.message;}
+</script>

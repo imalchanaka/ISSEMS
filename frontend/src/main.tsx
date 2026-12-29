@@ -10,8 +10,8 @@ import '@fontsource/noto-sans-sinhala/400.css';
 import '@fontsource/noto-sans-sinhala/600.css';
 import './i18n';
 import './style.css';
-import {api,company,dateTime,hours,nameOf,slogan,uploadFiles,type Directory,type Page,type RecordData,type User} from './service';
-import {accountFields,Badge,Button,field,Form,Label,Load,Panel,Table,useRequest,values} from './ui';
+import {api,company,dateTime,hours,nameOf,slogan,uploadFiles,type Directory,type Feedback,type Page,type RecordData,type User} from './service';
+import {accountFields,Badge,Button,field,Form,Label,Load,LoadingState,Panel,PriorityBadge,Table,useRequest,values} from './ui';
 import {AttendanceScreen,PerformanceScreen,ReviewScreen,TasksScreen,type ScreenProps} from './operations';
 import {AuditScreen,ComplaintsScreen,PeopleScreen,ReportsScreen} from './manage';
 
@@ -138,8 +138,8 @@ function Overview({user,directory,revision}:ScreenProps){
       </div>}
       {user.role==='employee'&&<div className="dashboard-grid">
         <Panel title="Today’s tasks"><Table head={['Task','Status']} rows={[
-          ...info.tasks.map((row:RecordData)=>[row.task?.title,<Badge status={row.state}/>]),
-          ...info.personal.map((row:RecordData)=>[row.title,<Badge status={row.state}/>])
+          ...info.tasks.map((row:RecordData)=>[<>{row.task?.title} <PriorityBadge priority={row.task?.priority}/></>,<Badge status={row.state}/>]),
+          ...info.personal.map((row:RecordData)=>[<>{row.title} <PriorityBadge priority={row.priority}/></>,<Badge status={row.state}/>])
         ]}/></Panel>
         <Panel title="Approaching deadlines"><Table head={['Task','Due date']} rows={info.upcoming.map((row:RecordData)=>[row.task?.title,row.task?.due])}/></Panel>
         <Panel title="Recent task ratings"><Table head={['Rating','Feedback']} rows={info.recentRatings.map((row:RecordData)=>[`★ ${row.overall} / 5`,row.feedback])}/></Panel>
@@ -153,7 +153,7 @@ function Notifications({revision,saved,error}:ScreenProps){
   return <Panel title="Notifications"><Load request={result}>
     <Table head={['Date','Notifications','Action']} rows={(result.result?.items||[]).map(row=>[
       dateTime(row.createdAt,i18n.language),<>{t(row.key)}<small>{row.detail}</small></>,
-      row.read?'—':<Button plain onClick={()=>void api(`/insights/notifications/${row._id}`,'PATCH').then(saved).catch(problem=>error(problem.message))}>Mark as read</Button>
+      row.read?'—':<Button plain onClick={()=>void api(`/insights/notifications/${row._id}`,'PATCH').then(saved).catch(problem=>{if(!problem.feedbackNotified)error(problem.message);})}>Mark as read</Button>
     ])}/>
     {!!result.result?.deadlines.length&&<><h3>{t('Approaching deadlines')}</h3><Table head={['Task','Due date']} rows={result.result.deadlines.map(row=>[row.task?.title,row.task?.due])}/></>}
   </Load></Panel>;
@@ -177,7 +177,7 @@ function App(){
   const {t,i18n}=useTranslation();
   const [user,setUser]=useState<User|null>(null),[initialized,setInitialized]=useState(false);
   const [screen,setScreen]=useState<Screen>('Overview'),[revision,setRevision]=useState(0),[collapsed,setCollapsed]=useState(false),
-    [dark,setDark]=useState(localStorage.getItem('workforce360-theme')==='dark'),[toast,setToast]=useState('');
+    [dark,setDark]=useState(localStorage.getItem('workforce360-theme')==='dark'),[toast,setToast]=useState<(Feedback&{id:number})|null>(null);
   const directory=useRequest<Directory>('/account/directory',revision,user?._id);
   const notices=useRequest<{unread:number}>(user?'/insights/notifications?size=1':'/health',revision,user?._id);
   useEffect(()=>{
@@ -188,7 +188,8 @@ function App(){
     return ()=>{active=false;};
   },[i18n]);
   useEffect(()=>{document.documentElement.dataset.theme=dark?'dark':'light';localStorage.setItem('workforce360-theme',dark?'dark':'light');},[dark]);
-  useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(''),4500);return()=>clearTimeout(timer);},[toast]);
+  useEffect(()=>{const receive=(event:Event)=>setToast({...((event as CustomEvent<Feedback>).detail),id:performance.now()});window.addEventListener('workforce-feedback',receive);return()=>window.removeEventListener('workforce-feedback',receive);},[]);
+  useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(null),5000);return()=>clearTimeout(timer);},[toast]);
   useEffect(()=>{
     if(!user||!['Overview','Attendance','Notifications'].includes(screen))return;
     const interval=setInterval(()=>{if(document.visibilityState==='visible'&&!document.querySelector('[role=dialog]'))setRevision(value=>value+1);},30000);
@@ -206,9 +207,11 @@ function App(){
     catch {setUser(null);}
   }
   function signedIn(user:User){setScreen('Overview');setUser(user);void i18n.changeLanguage(user.language);setRevision(value=>value+1);}
-  function saved(){setToast('Saved');void reload();}
-  if(!initialized)return <div className="startup"><Label>Loading</Label></div>;
-  if(!user)return <Gate signedIn={signedIn} directory={directory.result||emptyDirectory}/>;
+  function saved(){void reload();}
+  const reportError=(message:string)=>setToast({kind:'error',message,id:performance.now()});
+  const feedback=<div key={toast?.id??0} className={'toast '+(toast?.kind||'')} role={toast?.kind==='error'?'alert':'status'}>{toast&&<><strong>{t(toast.message,{action:t(toast.action||'')})}</strong>{toast.detail&&<span>{t(toast.detail)}</span>}</>}</div>;
+  if(!initialized)return <div className="startup"><LoadingState/></div>;
+  if(!user)return <><Gate signedIn={signedIn} directory={directory.result||emptyDirectory}/>{feedback}</>;
   const View=screens[screen];
   const allowed=navItems.filter(([name])=>(user.role==='admin'||!restricted.includes(name))&&(user.role!=='employee'||name!=='Complaints'));
   return <div className={'app '+(collapsed?'collapsed':'')}>
@@ -220,14 +223,14 @@ function App(){
     <div className="workspace"><header className="topbar"><div className="row"><button className="icon" aria-label="Menu" onClick={()=>setCollapsed(value=>!value)}><Menu size={19}/></button>
       <strong>{company}</strong></div><div className="row"><Language user={user} onChange={setUser}/>
         <button className="icon" aria-label={dark?'Light mode':'Dark mode'} onClick={()=>setDark(value=>!value)}>{dark?<Sun size={18}/>:<Moon size={18}/>}</button>
-        <button className="icon" aria-label={t('Sign out')} onClick={()=>void api('/account/logout','POST').then(()=>setUser(null)).catch(problem=>setToast(problem.message))}><LogOut size={18}/></button>
+        <button className="icon" aria-label={t('Sign out')} onClick={()=>void api('/account/logout','POST').then(()=>setUser(null)).catch(problem=>{if(!problem.feedbackNotified)reportError(problem.message);})}><LogOut size={18}/></button>
       </div></header>
       <main className="content"><header className="page-heading"><div><p>{t(roleLabel[user.role])}</p><h1>{t(screen)}</h1></div>
         <Button plain onClick={()=>void reload()}>Refresh</Button></header>
-        <View key={user._id+':'+screen} user={user} directory={directory.result||emptyDirectory} revision={revision} saved={saved} error={setToast}/>
+        <View key={user._id+':'+screen} user={user} directory={directory.result||emptyDirectory} revision={revision} saved={saved} error={reportError}/>
       </main>
     </div>
-    <div className="toast" role="status">{toast?t(toast):''}</div>
+    {feedback}
   </div>;
 }
 

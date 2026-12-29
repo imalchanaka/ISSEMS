@@ -2,7 +2,7 @@ import {useEffect,useState,type FormEvent,type ReactNode} from 'react';
 import {useTranslation} from 'react-i18next';
 import * as Dialog from '@radix-ui/react-dialog';
 import {X} from 'lucide-react';
-import {api,type Page,type RecordData,type Directory} from './service';
+import {api,notifyFeedback,type Page,type RecordData,type Directory} from './service';
 import {BaseButton} from './components/ui/button';
 
 export const dateStatuses=['Present','Absent','Half Day','On Leave','Incomplete Attendance'];
@@ -32,6 +32,13 @@ export function Badge({status}:{status?:string}){
     :['Late','Pending Approval','Pending','pending','Incomplete Attendance'].includes(status)?'amber':'neutral';
   return <span className={'badge '+tone}><Label>{status}</Label></span>;
 }
+export function PriorityBadge({priority}:{priority?:string}){
+  if(!priority)return null;
+  return <span className={'badge priority priority-'+priority.toLowerCase()}><Label>{priority}</Label></span>;
+}
+export function LoadingState(){
+  return <div className="skeleton loading-state" role="status"><span className="loader-orbit" aria-hidden="true"><span>⚡</span></span><span><Label>Loading</Label></span></div>;
+}
 export function Button({children,onClick,plain=false,disabled=false,submit=false}:{children:ReactNode;onClick?:()=>void;plain?:boolean;disabled?:boolean;submit?:boolean}){
   return <BaseButton type={submit?'submit':'button'} onClick={onClick} disabled={disabled} variant={plain?'secondary':'default'}><Label>{children}</Label></BaseButton>;
 }
@@ -42,7 +49,8 @@ export function Form({fields,action,submit='Save'}:{fields:Field[];action:(value
     event.preventDefault();setBusy(true);setError('');
     try{await action(new FormData(event.currentTarget));}
     catch(problem){
-      const error=problem as Error & {issues?:{path:string[];message:string}[]};
+      const error=problem as Error & {issues?:{path:string[];message:string}[];feedbackNotified?:boolean};
+      if(!error.feedbackNotified)notifyFeedback({kind:'error',message:'Operation failed: {{action}}',action:submit,detail:error.message});
       setError(error.issues?.length?error.issues.map(issue=>`${t(issue.path.join('.'))} · ${t(issue.message)}`).join(' / '):t(error.message));
     } finally {setBusy(false);}
   }
@@ -58,7 +66,7 @@ export function Form({fields,action,submit='Save'}:{fields:Field[];action:(value
           multiple={input.multiple} accept={input.type==='file'?'image/png,image/jpeg,application/pdf':undefined}
           min={input.type==='number'?0:undefined} autoComplete={input.type==='password'?'current-password':undefined}/>}
     </label>;
-  })}{error&&<p className="error wide" role="alert">{error}</p>}<div className="wide"><Button submit disabled={busy}>{busy?'Loading':submit}</Button></div></form>;
+  })}{error&&<p className="error wide" role="alert">{error}</p>}<div className="wide"><Button submit disabled={busy}>{busy?<span className="form-loading"><span className="mini-spinner" aria-hidden="true"/>{t('Loading')}</span>:submit}</Button></div></form>;
 }
 export const values=(form:FormData)=>Object.fromEntries([...form].filter(([_,value])=>typeof value==='string')) as Record<string,string>;
 export function Modal({title,close,children,compact=false}:{compact?:boolean;title:string;close:()=>void;children:ReactNode}){
@@ -97,7 +105,7 @@ export function useRequest<T>(url:string, revision:number, accountId=''){
   return state;
 }
 export function Load({request,children}:{request:{result:unknown;error:string;loading:boolean};children:ReactNode}){
-  if(request.result===null&&request.loading)return <div className="skeleton" role="status"><span className="sr-only"><Label>Loading</Label></span></div>;
+  if(request.result===null&&request.loading)return <LoadingState/>;
   return <>
     {request.result!==null&&children}
     {request.error&&<p className="error" role="alert"><Label>{request.error}</Label></p>}
